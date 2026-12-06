@@ -1,5 +1,6 @@
 'use client'
-import { edgeControl, finishedEdgeReading, displayedDimensionTerms } from '../core/worksheet'
+import { MeasurementInput } from './MeasurementKeypad'
+import { edgeControl, edgeNames, finishedEdgeReading, displayedDimensionTerms } from '../core/worksheet'
 import { numeric, formatLength } from '../core/units'
 import { quantity, setEdgeOpen, value, type Edge, type Param, type Project, type Quantity, type Shape } from '../core/model'
 
@@ -18,15 +19,15 @@ export default function CanvasDimensionEditor({project,shape,edge,onChange,onEnd
   const terms=displayedDimensionTerms(shape,edge)
   const current=finishedEdgeReading(shape,edge)
   const unit=project.unit
-  const renderInput=(q:Quantity,label:string,update:(text:string)=>void,focused=false)=><input
-    aria-label={label} inputMode={unit==='in'?'text':'decimal'} autoComplete="off" spellCheck={false}
-    autoFocus={focused} value={inputText(q,unit)} maxLength={80} placeholder="?"
+  const renderInput=(q:Quantity,label:string,update:(text:string)=>void,allowance?:Edge)=><MeasurementInput
+    label={label} targetLabel={allowance ? label : label+' · '+edgeNames[edge]} unit={unit}
+    autoFocus={!allowance} value={inputText(q,unit)} placeholder="?"
     aria-invalid={!!q.input.trim() && value(q)===null}
-    onChange={e=>update(e.target.value)}
-    onBlur={onEnd} onKeyDown={e=>{if(e.key==='Enter')e.currentTarget.blur()}}/>
+    onChange={update} onEnd={onEnd} onDone={onClose}
+    onActivate={()=>onHighlight(allowance??null)}/>
   const field=(param:Param)=>renderInput(shape.dimensions[param],shape.basis==='cabinet'?'Cabinet size':'Finished size',text=>{
     onChange(s=>{s.dimensions[param]=quantity(text,unit,'measured')},shape.id+param)
-  },true)
+  })
   const allowanceField=(key:Edge,label:string)=>{
     const q=shape.allowances[key]
     const set=(text:string)=>onChange(s=>{s.allowances[key]=quantity(text,unit,'allowance')},shape.id+'overhang-'+key)
@@ -34,14 +35,9 @@ export default function CanvasDimensionEditor({project,shape,edge,onChange,onEnd
       <label>{label} · Wall</label>
       <button type="button" onFocus={()=>onHighlight(key)} onClick={()=>{onChange(s=>setEdgeOpen(s,key,true,project));onEnd()}}>Set OPEN</button>
     </div>
-    return <div className="sm-dimension-cell" key={key} onPointerDown={()=>onHighlight(key)} onFocus={()=>onHighlight(key)}>
+    return <div className="sm-dimension-cell" key={key}>
       <label>{label}</label>
-      {renderInput(q,label+' overhang',set)}
-      <div className="sm-dimension-presets" aria-label={label+' presets'}>
-        {(unit==='in'?['0','1','1.5']:['0','25.4','38.1']).map(n=><button key={n} type="button"
-          aria-pressed={value(q)===value(quantity(n,unit))}
-          onClick={()=>{set(n);onEnd()}}>{n}</button>)}
-      </div>
+      {renderInput(q,label+' overhang',set,key)}
     </div>
   }
   const finish=()=>{onEnd();onClose()}
@@ -66,6 +62,5 @@ export default function CanvasDimensionEditor({project,shape,edge,onChange,onEnd
       :terms?.parameter && shape.basis==='finished' ?
         <div className="sm-dimension-finished"><label>Finished</label>{field(terms.parameter)}</div>
       :<p className="sm-direct-derived">Calculated: {current===null?'?':formatLength(current,unit)}. Edit a controlling dimension instead.</p>}
-    <div className="sm-direct-bottom"><span>Measure & allowances</span><button onClick={finish}>Done</button></div>
   </section>
 }

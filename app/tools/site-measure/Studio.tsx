@@ -8,6 +8,7 @@ import CanvasSinkEditor from './components/CanvasSinkEditor'
 import CanvasDimensionEditor from './components/CanvasDimensionEditor'
 import OfflineStatus from './OfflineStatus'
 import QuantityField from './components/QuantityField'
+import { MeasurementInputProvider } from './components/MeasurementKeypad'
 import { calculate, exportSnapshot } from './core/geometry'
 import { historyReducer, initialHistory } from './core/history'
 import { edgeOrder, setEdgeOpen, applyCanvasOpenDefaults, applyRectangleQuickDefaults, markTreatment, nextPartNameForArea, duplicateShape, importCopy, newProject, newShape, newVanityStep, newReference, parseBackup, worksheetSample, uid, type Edge, type Project, type Shape, type Treatment, type CanvasNote } from './core/model'
@@ -28,6 +29,10 @@ function blobDownload(data: BlobPart, type: string, name: string): Download {
   return { url, name }
 }
 export default function Studio() {
+  return <MeasurementInputProvider><StudioWorkspace/></MeasurementInputProvider>
+}
+
+function StudioWorkspace() {
   const [history, dispatch] = useReducer(historyReducer, initialHistory)
   const project = history.present
   const [savedProject, setSavedProject] = useState<Project | null>(null)
@@ -211,7 +216,7 @@ export default function Studio() {
     if (version !== undefined) { versions.current.set(p.id, version); saved.current.set(p.id, p) }
     setAreaId(workspaceProject.areas[0].id); setShapeId(workspaceProject.areas[0].shapes[0]?.id ?? null)
     setMoving(null);setDeleteTarget(null);setPartMessage('');setActiveRef(null);setDimensionMode(false);setRenameId(null)
-    setError(''); setExportOpen(false); setPanelOpen(false); setSelectedEdge(null); setSaveState(version === undefined ? 'Not saved yet' : 'Saved in this browser')
+    setError(''); setExportOpen(false); setDefaultsOpen(false); setPanelOpen(false); setSelectedEdge(null); setSaveState(version === undefined ? 'Not saved yet' : 'Saved in this browser')
     setSavedProject(version === undefined ? null : p)
     setWorkspaceOpen(true); setWorkspaceMenuOpen(false); setAddMenuOpen(false); setPartToolsOpen(false); setDirectMode(true)
     setPaintOpen(false); setPaintTreatment(null); setRoomFocus(null); cancelAreaRename();setNoteTool(null);setNoteDraft(null);setWallDraft(null);setSelectedWallId(null)
@@ -273,7 +278,7 @@ export default function Studio() {
     edit(p => { p.areas.find(a => a.id === area.id)!.shapes.push(s) }); setShapeId(s.id); setSelectedEdge(null); setActiveRef(null);setDimensionMode(false);setPanelOpen(!directMode);setAdvanced(false)
     setMoving(null);setDeleteTarget(null);setPartMessage('')
   }
-  const selectPart = (id:string,openEditor=false) => {const owner=project?.areas.find(a=>a.shapes.some(s=>s.id===id));if(owner)setAreaId(owner.id);end();setPartToolsOpen(false);setShapeId(id);setSelectedEdge(null);setActiveRef(null);setDimensionMode(false);setPanelOpen(openEditor&&!!id);setAdvanced(false);setMoving(null);setDeleteTarget(null);setPartMessage('')}
+  const selectPart = (id:string,openEditor=false) => {setDefaultsOpen(false);const owner=project?.areas.find(a=>a.shapes.some(s=>s.id===id));if(owner)setAreaId(owner.id);end();setPartToolsOpen(false);setShapeId(id);setSelectedEdge(null);setActiveRef(null);setDimensionMode(false);setPanelOpen(openEditor&&!!id);setAdvanced(false);setMoving(null);setDeleteTarget(null);setPartMessage('')}
   const beginRename=(id:string)=>{
     const owner=project?.areas.find(a=>a.shapes.some(s=>s.id===id))
     const item=owner?.shapes.find(s=>s.id===id)
@@ -297,7 +302,7 @@ export default function Studio() {
     if(shape.references.length>=30)return
     const ref=newReference('sink',project.unit,shape.basis === 'cabinet' ? 'cabinet' : 'countertop')
     editShape(s=>s.references.push(ref))
-    setPartToolsOpen(false)
+    setPartToolsOpen(false);setDefaultsOpen(false)
     setSelectedEdge(null);setActiveRef(ref.id);setDimensionMode(false);setPanelOpen(false);setMoving(null);end()
   }
   const duplicatePart = () => {
@@ -322,7 +327,7 @@ export default function Studio() {
   }, [immersive])
   return <div className="sm-studio" data-active={!!project} data-immersive={immersive} lang="en">
     {immersive&&project?<div className="sm-v2-dock" role="toolbar" aria-label="Workspace">
-      <div className="sm-v2-left"><button type="button" onClick={()=>{end();setWorkspaceOpen(false);setWorkspaceMenuOpen(false);setAddMenuOpen(false);setPartToolsOpen(false);setPaintOpen(false);setPaintTreatment(null);setPanelOpen(false);setSelectedEdge(null);setActiveRef(null);setNoteTool(null);setNoteDraft(null);setWallDraft(null);setSelectedWallId(null)}} aria-label="Back to projects">← Projects</button><strong title={project.name}>{project.name}</strong></div>
+      <div className="sm-v2-left"><button type="button" onClick={()=>{end();setWorkspaceOpen(false);setWorkspaceMenuOpen(false);setAddMenuOpen(false);setPartToolsOpen(false);setPaintOpen(false);setPaintTreatment(null);setDefaultsOpen(false);setPanelOpen(false);setSelectedEdge(null);setActiveRef(null);setNoteTool(null);setNoteDraft(null);setWallDraft(null);setSelectedWallId(null)}} aria-label="Back to projects">← Projects</button><strong title={project.name}>{project.name}</strong></div>
       <div className="sm-v2-right">
         <button type="button" onClick={()=>dispatch({type:'undo'})} disabled={!history.past.length} aria-label="Undo">↶</button>
         <button type="button" onClick={()=>dispatch({type:'redo'})} disabled={!history.future.length} aria-label="Redo">↷</button>
@@ -376,7 +381,7 @@ export default function Studio() {
       <button aria-pressed={orthoEnabled} onClick={()=>setOrthoEnabled(v=>!v)}>Ortho · {orthoEnabled?'On':'Off'} (move horizontally / vertically)</button>
       <label className="sm-v2-unit">Units <select aria-label="Display units" value={project.unit} onChange={e=>edit(p=>{p.unit=e.target.value as Unit})}><option value="in">inch</option><option value="mm">mm</option></select></label>
       <button onClick={()=>{setExportOpen(v=>!v);setDefaultsOpen(false);setWorkspaceMenuOpen(false)}}>PDF / DXF Export</button>
-      <button onClick={()=>{setDefaultsOpen(v=>!v);setExportOpen(false);setWorkspaceMenuOpen(false)}}>Overhang defaults</button>
+      <button onClick={()=>{end();setDefaultsOpen(v=>!v);setPanelOpen(false);setSelectedEdge(null);setActiveRef(null);setExportOpen(false);setWorkspaceMenuOpen(false)}}>Overhang defaults</button>
       <button onClick={()=>{backup();setWorkspaceMenuOpen(false)}}>Download project backup</button>
       <div className="sm-v2-status"><OfflineStatus /><span role="status">{dirty&&saveState.startsWith('Saved')?'Saving changes…':saveState}</span></div>
     </div>:null}
@@ -405,12 +410,11 @@ export default function Studio() {
       <p className="sm-muted">Projects stay in this browser. Keep a portable backup. Preview and production use separate local storage.</p>
     </section>:<>
       {exportOpen?<section className="sm-export-panel"><div><h2>Export field drawing</h2><p>PDF includes a dimensioned sheet for each part and an overview for canvas notes and wall sketches. DXF includes complete outlines in millimetres.</p>{excluded.length?<p className="sm-error-text">Excluded from DXF: {excluded.map(e=>e.area.name+' / '+e.shape.name).join(', ')}</p>:null}</div><div className="sm-actions"><button disabled={busy} onClick={()=>void exportFile('pdf')}>{busy?'Working…':'Export PDF'}</button><button disabled={busy||!all?.entries.some(e=>e.geometry.top)} onClick={()=>void exportFile('dxf')}>Export DXF</button></div></section>:null}
-      {defaultsOpen?<section className="sm-defaults"><div><h2>Project overhang defaults</h2><p>Apply only to a named edge. Changing these values does not change existing parts.</p></div>{(['end','front'] as const).map(key=><QuantityField key={key} label={key==='end'?'Typical end overhang':'Typical front overhang'} quantity={project.defaults[key]} unit={project.unit} allowance onEnd={end} onChange={q=>edit(p=>{p.defaults[key]=q;p.defaults.revision++},'default-'+key)}/>)}</section>:null}
       <div className="sm-area-bar"><div className="sm-area-tabs" aria-label="Areas">{project.areas.map(a=><button key={a.id} aria-pressed={area?.id===a.id} onClick={()=>{setAreaId(a.id);selectPart(a.shapes[0]?.id??'');setRoomFocus({id:a.id})}}>{a.name}<span>{a.shapes.length} parts</span></button>)}</div><button onClick={()=>{if(project.areas.length>=30)return;const id=uid();edit(p=>p.areas.push({id,name:'Area '+(p.areas.length+1),notes:'',shapes:[]}));setAreaId(id);setShapeId(null);setPanelOpen(false);setMoving(null);setDeleteTarget(null)}}>＋ Area</button></div>
       {area?<>
         <div className="sm-area-heading"><details ref={areaDetails} className="sm-area-settings"><summary>{area.name} <span>▾</span></summary><div><label>Area name<input aria-label="Area name" maxLength={120} value={area.name} onChange={e=>edit(p=>{p.areas.find(a=>a.id===area.id)!.name=e.target.value||'Unnamed area'},'area-name')} onBlur={end}/></label><label>Area notes<textarea aria-label="Area notes" maxLength={4000} value={area.notes} onChange={e=>edit(p=>{p.areas.find(a=>a.id===area.id)!.notes=e.target.value},'area-notes')} onBlur={end}/></label></div></details>
           <div className="sm-actions"><button onClick={()=>addShape('rectangle')}>＋ Rectangle</button><button onClick={()=>addShape('l')}>＋ L-shape</button><details className="sm-template-picker"><summary>＋ Vanity Step</summary><div className="sm-template-picker-options"><p>Stepped bathroom vanity · choose the full-depth side.</p><button onClick={e=>{addShape('vanity-step-left');e.currentTarget.closest('details')!.open=false}}>Deep Left</button><button onClick={e=>{addShape('vanity-step-right');e.currentTarget.closest('details')!.open=false}}>Deep Right</button></div></details></div></div>
-        <div className="sm-workspace" data-editor={panelOpen&&!!shape}>
+        <div className="sm-workspace">
           <MeasureCanvas key={project.id} area={area} areas={project.areas}
             canvasNotes={project.canvasNotes??[]} notePlacement={!!noteTool}
             wallSketches={project.wallSketches??[]} wallDraft={wallDraft}
@@ -452,7 +456,25 @@ export default function Studio() {
               <small>{paintTreatment?'Tap finished edges · '+paintTreatment:'Choose a finish, then tap edges'}</small>
             </div>:null}
             allowanceHighlight={dimensionMode&&allowanceEdge?.partId===shape?.id&&allowanceEdge?.dimension===selectedEdge?allowanceEdge?.edge:null}
-            floatingEditor={directMode&&!panelOpen&&shape&&project?(selectedEdge?(dimensionMode?<CanvasDimensionEditor onHighlight={edge=>setAllowanceEdge(edge?{partId:shape.id,dimension:selectedEdge,edge}:null)} key={shape.id+selectedEdge} project={project} shape={shape} edge={selectedEdge} onChange={editShape} onEnd={end} onClose={()=>{setSelectedEdge(null);setDimensionMode(false)}}/>:<DirectEdgeEditor key={shape.id+selectedEdge} project={project} shape={shape} edge={selectedEdge} onChange={editShape} onEnd={end} onClose={()=>setSelectedEdge(null)} onAdvanced={()=>{setPanelOpen(true);setAdvanced(true);setActiveRef(null)}}/>):activeRef?(shape.references.find(r=>r.id===activeRef)?.kind==='sink'?<CanvasSinkEditor key={activeRef} project={project} shape={shape} refId={activeRef} onChange={editShape} onEnd={end} onClose={()=>setActiveRef(null)} onAdvanced={()=>{setPanelOpen(true);setAdvanced(true);setActiveRef(null)}}/>:<DirectSinkEditor key={activeRef} project={project} shape={shape} refId={activeRef} onChange={editShape} onEnd={end} onClose={()=>setActiveRef(null)} onAdvanced={()=>{setPanelOpen(true);setAdvanced(true);setActiveRef(null)}}/>):null):null}
+            editor={defaultsOpen?<section className="sm-direct-editor sm-dock-defaults" aria-label="Project overhang defaults"><header><div><strong>Project overhang defaults</strong></div><button type="button" aria-label="Close overhang defaults" onClick={()=>{end();setDefaultsOpen(false)}}>×</button></header><p>Apply only to a named edge. Changing these values does not change existing parts.</p>{(['end','front'] as const).map(key=><QuantityField key={key} label={key==='end'?'Typical end overhang':'Typical front overhang'} quantity={project.defaults[key]} unit={project.unit} allowance onEnd={end} onChange={q=>edit(p=>{p.defaults[key]=q;p.defaults.revision++},'default-'+key)}/>)}</section>
+              :shape&&panelOpen?(advanced?
+                <PartEditor key={shape.id+(selectedEdge??'part')} project={project} shape={shape} edge={selectedEdge} onChange={editShape} onEnd={end}
+                  onRemove={()=>{setDeleteTarget(shape.id);setPanelOpen(false);setMoving(null)}} onClose={()=>{end();setPanelOpen(false);setSelectedEdge(null)}}/>
+                :<QuickMeasurePanel key={shape.id+(selectedEdge??'part')} project={project} shape={shape} edge={selectedEdge} onChange={editShape} onEnd={end}
+                  onDetails={()=>setAdvanced(true)} onClose={()=>{end();setPanelOpen(false);setSelectedEdge(null)}}/>)
+              :shape&&directMode&&selectedEdge?(dimensionMode?
+                <CanvasDimensionEditor key={shape.id+selectedEdge} project={project} shape={shape} edge={selectedEdge} onChange={editShape} onEnd={end}
+                  onHighlight={edge=>setAllowanceEdge(edge?{partId:shape.id,dimension:selectedEdge,edge}:null)}
+                  onClose={()=>{setSelectedEdge(null);setDimensionMode(false)}}/>
+                :<DirectEdgeEditor key={shape.id+selectedEdge} project={project} shape={shape} edge={selectedEdge} onChange={editShape} onEnd={end}
+                  onClose={()=>setSelectedEdge(null)} onAdvanced={()=>{setPanelOpen(true);setAdvanced(true);setActiveRef(null)}}/>)
+              :shape&&directMode&&activeRef?(
+                shape.references.find(r=>r.id===activeRef)?.kind==='sink'
+                  ?<CanvasSinkEditor key={shape.id} project={project} shape={shape} refId={activeRef} onSelect={setActiveRef} onChange={editShape} onEnd={end}
+                    onClose={()=>setActiveRef(null)} onAdvanced={()=>{setPanelOpen(true);setAdvanced(true);setActiveRef(null)}}/>
+                  :<DirectSinkEditor key={activeRef} project={project} shape={shape} refId={activeRef} onChange={editShape} onEnd={end}
+                    onClose={()=>setActiveRef(null)} onAdvanced={()=>{setPanelOpen(true);setAdvanced(true);setActiveRef(null)}}/>)
+              :null}
             toolbar={shape&&(!immersive||partToolsOpen)?<div className="sm-part-toolbar" role="toolbar" aria-label="Selected part actions">
               {renameId===shape.id?
                 <><input className="sm-inline-part-name" aria-label="Part name" autoFocus value={renameDraft} maxLength={120} onChange={e=>setRenameDraft(e.target.value)}
@@ -460,7 +482,7 @@ export default function Studio() {
                   <button type="button" aria-label="Save part name" onPointerDown={e=>e.preventDefault()} onClick={finishRename}>Done</button></>
                 :<button type="button" className="sm-part-rename" aria-label={'Rename '+shape.name} onClick={()=>beginRename(shape.id)}><span className="sm-rename-text">{shape.name}</span> <span className="sm-rename-pencil" aria-hidden="true">✎</span></button>}
               {deleteTarget===shape.id?<><span>Delete this part?</span><button className="sm-danger" onClick={removePart}>Delete part</button><button onClick={()=>setDeleteTarget(null)}>Cancel deletion</button></>:<>
-                <button onClick={()=>{end();setMoving(null);setPanelOpen(true);setSelectedEdge(null);setActiveRef(null);setAdvanced(false)}}>{directMode?'欄位設定':'Measure'}</button>
+                <button onClick={()=>{end();setMoving(null);setDefaultsOpen(false);setPanelOpen(true);setSelectedEdge(null);setActiveRef(null);setAdvanced(false)}}>{directMode?'欄位設定':'Measure'}</button>
                 {directMode?<button onClick={addSinkDirect}>＋ Sink</button>:null}
                 {directMode&&shape.basis==='cabinet'&&!shape.openEdges?<button onClick={()=>{editShape(s=>applyCanvasOpenDefaults(s,project));end();setPanelOpen(false)}}>套用 OPEN 預設</button>:null}
                 {!directMode?<button aria-pressed={moving===shape.id} onClick={()=>{end();setMoving(moving===shape.id?null:shape.id);setPanelOpen(false);setSelectedEdge(null)}}>{moving===shape.id?'Done moving':'Move'}</button>:null}
@@ -487,7 +509,6 @@ export default function Studio() {
             onDimension={selection=>{end();setAllowanceEdge(null);selectPart(selection.partId);setSelectedEdge(selection.edge);setDimensionMode(true);setActiveRef(null);setPanelOpen(false);setMoving(null);setDeleteTarget(null)}}
             onReference={(partId,refId)=>{end();selectPart(partId);setActiveRef(refId);setSelectedEdge(null);setDimensionMode(false);setPanelOpen(!directMode);setAdvanced(true);setMoving(null);setDeleteTarget(null)}}
             onPlace={(id,position)=>edit(p=>{const owner=p.areas.find(a=>a.shapes.some(s=>s.id===id));const part=owner?.shapes.find(s=>s.id===id);if(part)part.layout=position})}/>
-          {panelOpen&&shape?(advanced?<PartEditor key={shape.id+(selectedEdge??'part')} project={project} shape={shape} edge={selectedEdge} onChange={editShape} onEnd={end} onRemove={()=>{setDeleteTarget(shape.id);setPanelOpen(false);setMoving(null)}} onClose={()=>{end();setPanelOpen(false);setSelectedEdge(null)}}/>:<QuickMeasurePanel key={shape.id+(selectedEdge??'part')} project={project} shape={shape} edge={selectedEdge} onChange={editShape} onEnd={end} onDetails={()=>setAdvanced(true)} onClose={()=>{end();setPanelOpen(false);setSelectedEdge(null)}}/>):null}
         </div>
         <div className="sm-part-strip" aria-label="Parts">{area.shapes.map(s=><button key={s.id} aria-pressed={s.id===shape?.id} onClick={()=>selectPart(s.id)}>{s.name}{calculate(s).top?'':' · incomplete'}</button>)}</div>
         {partMessage?<p className="sm-part-message" role="status">{partMessage}</p>:null}

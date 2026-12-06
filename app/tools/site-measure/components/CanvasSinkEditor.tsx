@@ -1,38 +1,38 @@
 'use client'
 import { useState } from 'react'
+import { MeasurementInput } from './MeasurementKeypad'
 import { newReference, quantity, value, type Project, type Reference, type Shape } from '../core/model'
 import { numeric } from '../core/units'
 
-type Props={project:Project;shape:Shape;refId:string;onChange:(recipe:(s:Shape)=>void,group?:string)=>void;onEnd:()=>void;onClose:()=>void;onAdvanced:()=>void}
+type Props={project:Project;shape:Shape;refId:string;onSelect:(id:string)=>void;onChange:(recipe:(s:Shape)=>void,group?:string)=>void;onEnd:()=>void;onClose:()=>void;onAdvanced:()=>void}
 function inputValue(ref:Reference,project:Project) {
   const n=value(ref.x)
   return ref.x.unit===project.unit||n===null?ref.x.input:numeric(n,project.unit)
 }
-export default function CanvasSinkEditor({project,shape,refId,onChange,onEnd,onClose,onAdvanced}:Props) {
-  const [editingId,setEditingId]=useState(refId)
+export default function CanvasSinkEditor({project,shape,refId,onSelect,onChange,onEnd,onClose,onAdvanced}:Props) {
   const [confirmRemove,setConfirmRemove]=useState(false)
   const sinks=shape.references.filter(r=>r.kind==='sink')
-  const ref=shape.references.find(r=>r.id===editingId)
+  const ref=shape.references.find(r=>r.id===refId)
   if(!ref)return null
-  const index=sinks.findIndex(r=>r.id===editingId)
-  const update=(fn:(r:Reference)=>void,group?:string)=>onChange(s=>{const r=s.references.find(r=>r.id===editingId);if(r)fn(r)},group)
+  const index=sinks.findIndex(r=>r.id===refId)
+  const update=(fn:(r:Reference)=>void,group?:string)=>onChange(s=>{const r=s.references.find(r=>r.id===refId);if(r)fn(r)},group)
   const add=()=>{
     if(shape.references.length>=30)return
     const next=newReference('sink',project.unit,shape.basis === 'cabinet' ? 'cabinet' : 'countertop')
     onChange(s=>{s.references.push(next)})
-    onEnd();setEditingId(next.id);setConfirmRemove(false)
+    onEnd();onSelect(next.id);setConfirmRemove(false)
   }
   const remove=()=>{
-    onChange(s=>{s.references=s.references.filter(r=>r.id!==editingId)})
+    onChange(s=>{s.references=s.references.filter(r=>r.id!==refId)})
     onEnd()
-    const remaining=sinks.filter(r=>r.id!==editingId)
-    if(remaining.length){setEditingId(remaining[0].id);setConfirmRemove(false)}
+    const remaining=sinks.filter(r=>r.id!==refId)
+    if(remaining.length){onSelect(remaining[0].id);setConfirmRemove(false)}
     else onClose()
   }
   const finish=()=>{onEnd();onClose()}
   return <section className="sm-direct-editor sm-sink-editor" aria-label="Sink Center direct editor">
     <div className="sm-sink-bar">
-      <label>Sink <select aria-label="Sink selector" value={editingId} onChange={e=>{onEnd();setEditingId(e.target.value);setConfirmRemove(false)}}>
+      <label>Sink <select aria-label="Sink selector" value={refId} onChange={e=>{onEnd();onSelect(e.target.value);setConfirmRemove(false)}}>
         {sinks.map((sink,i)=><option key={sink.id} value={sink.id}>{i+1}</option>)}
       </select></label>
       <label>From <select aria-label="Sink X direction" value={ref.fromX} onChange={e=>update(r=>{r.fromX=e.target.value as Reference['fromX']})}>
@@ -41,11 +41,11 @@ export default function CanvasSinkEditor({project,shape,refId,onChange,onEnd,onC
       <label>Datum <select aria-label="Sink reference basis" value={ref.basis} onChange={e=>update(r=>{r.basis=e.target.value as Reference['basis']})}>
         <option value="cabinet">Cabinet</option><option value="countertop">Finished</option>
       </select></label>
-      <label>X ({project.unit}) <input key={ref.id} aria-label="Sink Center distance" autoFocus inputMode={project.unit==='in'?'text':'decimal'} autoComplete="off" spellCheck={false}
-        value={inputValue(ref,project)} placeholder="?" maxLength={80} aria-invalid={!!ref.x.input.trim()&&value(ref.x)===null}
-        onChange={e=>update(r=>{r.x=quantity(e.target.value,project.unit,'measured')},ref.id+'x')}
-        onBlur={onEnd} onKeyDown={e=>{if(e.key==='Enter')finish()}}/></label>
-      <button type="button" aria-label="Close direct editor" onClick={finish}>Done</button>
+      <button type="button" aria-label="Close direct editor" onClick={finish}>×</button>
+      <label className="sm-sink-reading">X ({project.unit}) <MeasurementInput key={ref.id} label="Sink Center distance"
+        targetLabel={'Sink '+(index+1)+' · X from '+ref.fromX} unit={project.unit} autoFocus
+        value={inputValue(ref,project)} placeholder="?" aria-invalid={!!ref.x.input.trim()&&value(ref.x)===null}
+        onChange={text=>update(r=>{r.x=quantity(text,project.unit,'measured')},ref.id+'x')} onEnd={onEnd} onDone={onClose}/></label>
     </div>
     <div className="sm-sink-options">
       {confirmRemove?<><span>Remove Sink {index+1}?</span><button onClick={remove}>Remove</button><button onClick={()=>setConfirmRemove(false)}>Cancel</button></>

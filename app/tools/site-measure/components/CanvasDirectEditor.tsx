@@ -1,5 +1,6 @@
 'use client'
 import { useState } from 'react'
+import { MeasurementInput } from './MeasurementKeypad'
 import { edgeLength } from '../core/worksheet'
 import { formatLength, numeric, parseLength } from '../core/units'
 import { quantity, setEdgeOpen, markTreatment, treatmentOf, uid, value, type Edge, type Project, type Reference, type Shape, type Treatment, type Quantity } from '../core/model'
@@ -10,11 +11,11 @@ function display(q:Quantity,unit:Project['unit']) {
   const n=value(q)
   return q.unit===unit||n===null?q.input:numeric(n,unit)
 }
-function shortInput(q:Quantity,unit:Project['unit'],label:string,onChange:(text:string)=>void,onBlur:()=>void,focus=false) {
+function shortInput(q:Quantity,unit:Project['unit'],label:string,onChange:(text:string)=>void,onEnd:()=>void,onDone?:()=>void,autoFocus=false) {
   const candidate=display(q,unit)
-  return <input key={label} aria-label={label} autoFocus={focus} inputMode="decimal" autoComplete="off" spellCheck={false}
-    value={candidate} placeholder="?" maxLength={80} aria-invalid={!!candidate.trim()&&parseLength(candidate,unit)===null}
-    onChange={e=>onChange(e.target.value)} onBlur={onBlur} onKeyDown={e=>{if(e.key==='Enter')e.currentTarget.blur()}}/>
+  return <MeasurementInput label={label} autoFocus={autoFocus} unit={unit}
+    value={candidate} placeholder="?" aria-invalid={!!candidate.trim()&&parseLength(candidate,unit)===null}
+    onChange={onChange} onEnd={onEnd} onDone={onDone}/>
 }
 type Common={project:Project;shape:Shape;onChange:(recipe:(s:Shape)=>void,group?:string)=>void;onEnd:()=>void;onClose:()=>void;onAdvanced:()=>void}
 export function DirectEdgeEditor({project,shape,edge,onChange,onEnd,onClose,onAdvanced}:Common&{edge:Edge}) {
@@ -52,12 +53,11 @@ export function DirectSinkEditor({project,shape,refId,onChange,onEnd,onClose,onA
   const ref=shape.references.find(r=>r.id===refId)
   if(!ref)return null
   const update=(fn:(r:Reference)=>void,group?:string)=>onChange(s=>{const r=s.references.find(r=>r.id===refId);if(r)fn(r)},group)
-  const input=(axis:'x'|'y')=>shortInput(ref[axis],project.unit,axis==='x'?'Sink from left/right':'Sink from back/front',text=>update(r=>{r[axis]=quantity(text,project.unit,'measured')},ref.id+axis),onEnd,axis==='x')
+  const input=(axis:'x'|'y')=>shortInput(ref[axis],project.unit,axis==='x'?'Sink from left/right':'Sink from back/front',text=>update(r=>{r[axis]=quantity(text,project.unit,'measured')},ref.id+axis),onEnd,onClose,axis==='x')
   return <section className="sm-direct-editor" aria-label="Sink Center direct editor">
     <header><div><strong>{ref.kind==='sink'?'Sink Center':'Cooktop Center'}</strong><span>定位尺寸 · 不是 Cutout</span></div><button aria-label="Close direct editor" onClick={()=>{onEnd();onClose()}}>×</button></header>
     <div className="sm-direct-row"><label>X <select aria-label="Sink X direction" value={ref.fromX} onChange={e=>update(r=>{r.fromX=e.target.value as Reference['fromX']})}><option value="left">左邊起</option><option value="right">右邊起</option></select></label>{input('x')}</div>
     <div className="sm-direct-row"><label>Y <select aria-label="Sink Y direction" value={ref.fromY} onChange={e=>update(r=>{r.fromY=e.target.value as Reference['fromY']})}><option value="back">後邊起</option><option value="front">前邊起</option></select></label>{input('y')}</div>
     <div className="sm-direct-note-actions"><button onClick={onAdvanced}>更多設定 / 多個 Sink</button></div>
-    <div className="sm-direct-bottom"><small>位置不代表 Sink Cutout。</small><button onClick={()=>{onEnd();onClose()}}>完成</button></div>
   </section>
 }

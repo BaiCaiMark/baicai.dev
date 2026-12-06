@@ -2,6 +2,7 @@
 import { useCallback, useLayoutEffect, useMemo, useRef, useState, type PointerEvent, type ReactNode } from 'react'
 import { calculate, referenceGeometry, area as polygonArea, type Bounds, type Point } from '../core/geometry'
 import { sinkPin } from './sink-pin'
+import { MeasurementKeypad } from './MeasurementKeypad'
 import { sinkChainPoints, sinkDimensions, sinkDimensionText } from '../core/sink-dimensions'
 import { placeDimensionLabels } from './dimension-label'
 import { canvasNoteLines, noteCardHeight, NOTE_WIDTH } from '../core/canvas-notes'
@@ -13,9 +14,9 @@ import { nearestEdge, type ScreenEdge } from './touch'
 import { formatLength, type Unit } from '../core/units'
 
 export type EdgeSelection = { partId: string; edge: Edge }
-type Props = { allowanceHighlight?:Edge|null; area: Area; areas: Area[]; wallSketches: WallSketch[]; wallDraft: Point[] | null; wallEditor?: ReactNode; onWallStroke:(points:Point[])=>void; onSelectWall:(id:string)=>void; selectedWallId?:string|null; canvasNotes: CanvasNote[]; notePlacement?: boolean; selectedCanvasNoteId?: string | null; noteEditor?: ReactNode; onPickNoteTarget: (point: Point) => void; onCancelNotePlacement: () => void; onSelectCanvasNote: (id: string) => void; onMoveCanvasNote: (id: string, point: Point) => void; fitRequest?: number; roomFocus?: {id:string} | null; selected: string | null; selectedEdge: EdgeSelection | null; selectedReference?: string | null; floatingEditor?: ReactNode; paintToolbar?: ReactNode; paintTreatment?: string | null; directMode?: boolean; unit: Unit; snapEnabled?: boolean; orthoEnabled?: boolean; moving: string | null; toolbar: ReactNode; onSelect: (id: string) => void; onEdge: (selection: EdgeSelection) => void; onDimension?: (selection: EdgeSelection) => void; onRename?: (id:string) => void; onReference?: (partId: string, refId: string) => void; onPlace: (id: string, position: Point) => void }
+type Props = { allowanceHighlight?:Edge|null; area: Area; areas: Area[]; wallSketches: WallSketch[]; wallDraft: Point[] | null; wallEditor?: ReactNode; onWallStroke:(points:Point[])=>void; onSelectWall:(id:string)=>void; selectedWallId?:string|null; canvasNotes: CanvasNote[]; notePlacement?: boolean; selectedCanvasNoteId?: string | null; noteEditor?: ReactNode; onPickNoteTarget: (point: Point) => void; onCancelNotePlacement: () => void; onSelectCanvasNote: (id: string) => void; onMoveCanvasNote: (id: string, point: Point) => void; fitRequest?: number; roomFocus?: {id:string} | null; selected: string | null; selectedEdge: EdgeSelection | null; selectedReference?: string | null; editor?: ReactNode; paintToolbar?: ReactNode; paintTreatment?: string | null; directMode?: boolean; unit: Unit; snapEnabled?: boolean; orthoEnabled?: boolean; moving: string | null; toolbar: ReactNode; onSelect: (id: string) => void; onEdge: (selection: EdgeSelection) => void; onDimension?: (selection: EdgeSelection) => void; onRename?: (id:string) => void; onReference?: (partId: string, refId: string) => void; onPlace: (id: string, position: Point) => void }
 const path = (points: Point[]) => points.map((p,i)=>(i?'L':'M')+p.x+','+p.y).join(' ')+' Z'
-export default function MeasureCanvas({ allowanceHighlight, area, areas, wallSketches, wallDraft, wallEditor, onWallStroke, onSelectWall, selectedWallId=null, canvasNotes, notePlacement = false, selectedCanvasNoteId = null, noteEditor, onPickNoteTarget, onCancelNotePlacement, onSelectCanvasNote, onMoveCanvasNote, fitRequest=0, roomFocus, selected, selectedEdge, selectedReference, floatingEditor, paintToolbar, paintTreatment, directMode, unit, moving, toolbar, snapEnabled = true, orthoEnabled = false, onSelect, onEdge, onDimension, onRename, onReference, onPlace }: Props) {
+export default function MeasureCanvas({ allowanceHighlight, area, areas, wallSketches, wallDraft, wallEditor, onWallStroke, onSelectWall, selectedWallId=null, canvasNotes, notePlacement = false, selectedCanvasNoteId = null, noteEditor, onPickNoteTarget, onCancelNotePlacement, onSelectCanvasNote, onMoveCanvasNote, fitRequest=0, roomFocus, selected, selectedEdge, selectedReference, editor, paintToolbar, paintTreatment, directMode, unit, moving, toolbar, snapEnabled = true, orthoEnabled = false, onSelect, onEdge, onDimension, onRename, onReference, onPlace }: Props) {
   const svg = useRef<SVGSVGElement>(null), shell = useRef<HTMLDivElement>(null)
   const pointers = useRef(new Map<number,Point>())
   const gesture = useRef<{center:Point;distance:number;box:Bounds;scale:number;anchor:Point} | null>(null)
@@ -30,15 +31,14 @@ export default function MeasureCanvas({ allowanceHighlight, area, areas, wallSke
   const [drag,setDrag]=useState<{id:string;position:Point}|null>(null)
   const [noteDrag,setNoteDrag]=useState<{id:string;position:Point}|null>(null)
   const liveNoteDrag=useRef<{id:string;position:Point}|null>(null)
-  const [editorAnchor,setEditorAnchor]=useState<Point|null>(null)
   const lastBlankTap = useRef<{time:number;point:Point}|null>(null)
   const layout=useMemo(()=>projectCanvasItems(areas),[areas])
   useLayoutEffect(()=>{
-    if(!selectedEdge&&resumeAutoFit.current){
+    if(!selectedEdge&&!selectedReference&&resumeAutoFit.current){
       resumeAutoFit.current=false
       setManual(null)
     }
-  },[selectedEdge])
+  },[selectedEdge,selectedReference])
   const labels=useMemo(()=>placeDimensionLabels(layout,!!directMode,unit),[layout,directMode,unit])
   const fitted=useMemo(()=>{
     if(!layout.length&&!canvasNotes.length&&!wallSketches.length)return{x:0,y:0,width:1100,height:650}
@@ -102,7 +102,10 @@ export default function MeasureCanvas({ allowanceHighlight, area, areas, wallSke
       const rect=node.getBoundingClientRect(),next={width:rect.width,height:rect.height}
       if(next.width<=0||next.height<=0)return
       if(previous.width&&previous.height&&manualView.current&&(next.width!==previous.width||next.height!==previous.height)){
-        const b=liveBox.current,scale=Math.max(b.width/previous.width,b.height/previous.height)
+        const b=liveBox.current
+        const scale=resumeAutoFit.current
+          ? Math.max(b.width/next.width,b.height/next.height)
+          : Math.max(b.width/previous.width,b.height/previous.height)
         const width=next.width*scale,height=next.height*scale
         const resized={x:b.x+(b.width-width)/2,y:b.y+(b.height-height)/2,width,height}
         liveBox.current=resized;setManual(resized)
@@ -112,75 +115,46 @@ export default function MeasureCanvas({ allowanceHighlight, area, areas, wallSke
     measure();const observer=new ResizeObserver(measure);observer.observe(node)
     return()=>observer.disconnect()
   },[])
-  const edgePart=selectedEdge?.partId,edgeName=selectedEdge?.edge
+  const hasEditor=!!editor
   useLayoutEffect(()=>{
-    if(!edgePart||!edgeName)return
-    let frame=0
-    const reveal=()=>{
-      cancelAnimationFrame(frame)
-      frame=requestAnimationFrame(()=>{
-        const node=svg.current,editor=document.querySelector('.sm-context')
-        if(!node||!editor)return
-        const line=[...node.querySelectorAll<SVGLineElement>('.sm-edge-hit')].find(l=>l.closest('[data-shape]')?.getAttribute('data-shape')===edgePart&&l.closest('[data-edge]')?.getAttribute('data-edge')===edgeName)
-        const matrix=line?.getScreenCTM();if(!line||!matrix)return
-        const q=new DOMPoint((line.x1.baseVal.value+line.x2.baseVal.value)/2,(line.y1.baseVal.value+line.y2.baseVal.value)/2).matrixTransform(matrix)
-        const r=node.getBoundingClientRect(),panel=editor.getBoundingClientRect(),v=window.visualViewport
-        // With a keyboard covering the lower page, reclaim the canvas above it before panning.
-        if(v&&v.height<innerHeight*.8&&r.top>v.offsetTop+v.height*.4){
-          const before=window.scrollY;window.scrollBy({top:r.top-v.offsetTop-12,behavior:'instant'})
-          if(window.scrollY!==before){reveal();return}
-        }
-        const left=Math.max(r.left,v?.offsetLeft??0)+30,top=Math.max(r.top,v?.offsetTop??0)+30
-        let right=Math.min(r.right,(v?.offsetLeft??0)+(v?.width??innerWidth))-30,bottom=Math.min(r.bottom,(v?.offsetTop??0)+(v?.height??innerHeight))-30
-        if(panel.top<bottom&&panel.bottom>top){if(panel.left>left+100)right=Math.min(right,panel.left-30);else bottom=Math.min(bottom,panel.top-30)}
-        if(right<=left||bottom<=top)return
-        const dx=q.x-Math.max(left,Math.min(right,q.x)),dy=q.y-Math.max(top,Math.min(bottom,q.y))
-        const rootMatrix=node.getScreenCTM();if(!rootMatrix)return
-        if(Math.abs(dx)>.5||Math.abs(dy)>.5){const b=liveBox.current,next={...b,x:b.x+dx/rootMatrix.a,y:b.y+dy/rootMatrix.a};liveBox.current=next;setManual(next)}
-      })
+    const node=shell.current,viewport=window.visualViewport
+    if(!hasEditor || !node || !viewport)return
+    const fitSystemKeyboard=()=>{
+      node.style.setProperty('--sm-system-keyboard',Math.max(0,window.innerHeight-viewport.height-viewport.offsetTop)+'px')
+      const field=document.activeElement
+      if(field instanceof HTMLElement&&field.matches('textarea, input:not([data-measurement-input])')&&node.contains(field)){
+        field.scrollIntoView({block:'nearest'})
+      }
     }
-    reveal();window.visualViewport?.addEventListener('resize',reveal);window.visualViewport?.addEventListener('scroll',reveal)
-    window.addEventListener('resize',reveal)
-    const observer=new ResizeObserver(reveal),editor=document.querySelector('.sm-context');if(editor)observer.observe(editor)
-    return()=>{cancelAnimationFrame(frame);observer.disconnect();window.removeEventListener('resize',reveal);window.visualViewport?.removeEventListener('resize',reveal);window.visualViewport?.removeEventListener('scroll',reveal)}
-  },[edgePart,edgeName])
+    viewport.addEventListener('resize',fitSystemKeyboard)
+    return()=>{
+      viewport.removeEventListener('resize',fitSystemKeyboard)
+      node.style.removeProperty('--sm-system-keyboard')
+    }
+  },[hasEditor])
+  const selectedPartId=selectedEdge?.partId, selectedEdgeName=selectedEdge?.edge
   useLayoutEffect(()=>{
-    if(!floatingEditor||(!selectedEdge&&!selectedReference))return
-    if(selectedReference){
-      const position=()=>{const y=Math.max(6,(window.visualViewport?.offsetTop??0)-(shell.current?.getBoundingClientRect().top??0)+6);setEditorAnchor(prev=>prev?.x===8&&prev.y===y?prev:{x:8,y})}
-      position();window.visualViewport?.addEventListener('resize',position);window.visualViewport?.addEventListener('scroll',position)
-      return ()=>{window.visualViewport?.removeEventListener('resize',position);window.visualViewport?.removeEventListener('scroll',position)}
-    }
-    const node=svg.current,outer=shell.current
-    if(!node||!outer)return
-    const line=selectedEdge?[...node.querySelectorAll<SVGLineElement>('.sm-edge-hit')].find(l=>l.closest('[data-shape]')?.getAttribute('data-shape')===selectedEdge.partId&&l.closest('[data-edge]')?.getAttribute('data-edge')===selectedEdge.edge):null
-    const m=line?.getScreenCTM()
-    if(!line||!m)return
-    const point=new DOMPoint((line.x1.baseVal.value+line.x2.baseVal.value)/2,(line.y1.baseVal.value+line.y2.baseVal.value)/2).matrixTransform(m)
-    const root=outer.getBoundingClientRect(),popupWidth=Math.min(318,root.width-16),popupHeight=Math.min(348,root.height*.76)
-    const x=Math.max(8,Math.min(root.width-popupWidth-8,point.x-root.left-popupWidth/2))
-    const desired=point.y-root.top-popupHeight-12
-    const y=Math.max(6,Math.min(root.height-popupHeight-6,desired>54?desired:point.y-root.top+12))
-    setEditorAnchor(prev=>prev&&Math.abs(prev.x-x)<.5&&Math.abs(prev.y-y)<.5?prev:{x,y})
-  },[selectedEdge,selectedReference,box,layout,floatingEditor])
-  // When the editing label sits low on a phone, keep its floating editor visible
-  // above the mobile browser chrome / soft keyboard without changing drawing scale.
-  useLayoutEffect(()=>{
-    if(!editorAnchor)return
-    const reveal=()=>{
-      const panel=shell.current?.querySelector<HTMLElement>('.sm-canvas-floating')
-      if(!panel)return
-      const viewport=window.visualViewport
-      const top=viewport?.offsetTop??0
-      const bottom=top+(viewport?.height??window.innerHeight)
-      const rect=panel.getBoundingClientRect()
-      if(rect.bottom>bottom-12)window.scrollBy({top:rect.bottom-bottom+12,behavior:'instant'})
-      else if(rect.top<top+12)window.scrollBy({top:rect.top-top-12,behavior:'instant'})
-    }
-    const frame=requestAnimationFrame(reveal)
-    window.visualViewport?.addEventListener('resize',reveal)
-    return()=>{cancelAnimationFrame(frame);window.visualViewport?.removeEventListener('resize',reveal)}
-  },[editorAnchor,edgePart,edgeName,selectedReference])
+    const node=svg.current
+    if(!hasEditor||!node)return
+    const matrix=node.getScreenCTM()
+    if(!matrix)return
+    const target=selectedReference
+      ? Array.from(node.querySelectorAll('[data-sink-ref]')).find(el=>el.getAttribute('data-sink-ref')===selectedReference)
+      : node.querySelector('[data-active-dimension="true"]')
+    if(!target)return
+    const bounds=node.getBoundingClientRect(),reading=target.getBoundingClientRect()
+    const x=reading.left+reading.width*.5,y=reading.top+reading.height*.5
+    const left=bounds.left+18,right=bounds.right-18,top=bounds.top+64,bottom=bounds.bottom-18
+    if(right<=left||bottom<=top)return
+    const dx=x-Math.max(left,Math.min(right,x)),dy=y-Math.max(top,Math.min(bottom,y))
+    if(Math.abs(dx)<1&&Math.abs(dy)<1)return
+    const current=liveBox.current,next={...current,x:current.x+dx/matrix.a,y:current.y+dy/matrix.d}
+    liveBox.current=next;setManual(next)
+  },[hasEditor,selectedPartId,selectedEdgeName,selectedReference,canvasSize.width,canvasSize.height])
+  const holdMeasurementView=()=>{
+    if(!manualView.current)resumeAutoFit.current=true
+    setManual(liveBox.current)
+  }
   const center=()=>{
     const ps=[...pointers.current.values()]
     return{center:{x:ps.reduce((s,p)=>s+p.x,0)/ps.length,y:ps.reduce((s,p)=>s+p.y,0)/ps.length},distance:ps.length>1?Math.hypot(ps[0].x-ps[1].x,ps[0].y-ps[1].y):0}
@@ -318,8 +292,8 @@ export default function MeasureCanvas({ allowanceHighlight, area, areas, wallSke
       else if(!moved.current&&start.current?.noteId){onSelectCanvasNote(start.current.noteId)}
       else if(!moved.current&&start.current?.wallId){onSelectWall(start.current.wallId)}
       else if(!moved.current&&start.current?.partId){
-        if(start.current.dimension&&!manualView.current)resumeAutoFit.current=true
-        setManual(liveBox.current)
+        if(start.current.dimension||start.current.refId||(directMode&&start.current.edge))holdMeasurementView()
+        else setManual(liveBox.current)
         if(start.current.handle||moving===start.current.partId){/* Move mode owns the whole selected Part, including edges. */}
         else if(start.current.nameTap)onRename?.(start.current.partId)
         else if(start.current.refId)onReference?.(start.current.partId,start.current.refId)
@@ -330,7 +304,7 @@ export default function MeasureCanvas({ allowanceHighlight, area, areas, wallSke
       else if(!moved.current&&start.current&&!start.current.partId){
         // Only a stationary double-tap on empty canvas recenters the entire drawing.
         // Shape, edge, dimension and two-finger gestures never trigger Fit All.
-        const now=performance.now(),previous=lastBlankTap.current
+        const now=e.timeStamp,previous=lastBlankTap.current
         const point={x:e.clientX,y:e.clientY}
         if(previous&&now-previous.time<340&&Math.hypot(point.x-previous.point.x,point.y-previous.point.y)<30){
           manualView.current=false;setManual(null);lastBlankTap.current=null
@@ -342,6 +316,8 @@ export default function MeasureCanvas({ allowanceHighlight, area, areas, wallSke
   }
   return <div className="sm-canvas-shell" ref={shell} data-moving={!!moving} data-direct={!!directMode} data-painting={!!paintTreatment} data-note-placement={notePlacement} data-wall-drawing={wallDraft!==null}>
     {toolbar?<div className="sm-canvas-commandbar">{toolbar}</div>:null}
+    <div className="sm-canvas-body">
+    <div className="sm-canvas-stage">
     <svg ref={svg} className="sm-canvas" aria-label={'Project measurement canvas · active room '+area.name} role="group" viewBox={box.x+' '+box.y+' '+box.width+' '+box.height} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onLostPointerCapture={e=>{if(pointers.current.has(e.pointerId))up(e)}}>
       {wallSketches.map(w=><g key={w.id} data-wall-sketch={w.id} className="sm-wall-sketch" data-selected={w.id===selectedWallId}>
         {/* Hit area stays behind Parts so edge/dimension taps take priority. */}
@@ -372,16 +348,16 @@ export default function MeasureCanvas({ allowanceHighlight, area, areas, wallSke
             const {formula,center:labelCenter}=label
             const radians=label.angle*Math.PI/180
             const noteSide=nx*(-Math.sin(radians))+ny*Math.cos(radians)>=0?1:-1
-            return <g key={edge} data-edge={edge} role="button" tabIndex={0} aria-label={shape.name+' '+edgeNames[edge]} onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();setManual(liveBox.current);onEdge({partId:shape.id,edge})}}} className="sm-edge" data-selected={active} data-treatment={treatmentOf(shape,edge)??"unset"}>
+            return <g key={edge} data-edge={edge} role="button" tabIndex={0} aria-label={shape.name+' '+edgeNames[edge]} onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();if(directMode)holdMeasurementView();else setManual(liveBox.current);onEdge({partId:shape.id,edge})}}} className="sm-edge" data-selected={active} data-treatment={treatmentOf(shape,edge)??"unset"}>
               <line className="sm-edge-selection-halo" x1={a.x} y1={a.y} x2={b.x} y2={b.y}/>
               <line className="sm-edge-highlight" x1={a.x} y1={a.y} x2={b.x} y2={b.y}/>
               <line className="sm-dimension-line" x1={la.x} y1={la.y} x2={lb.x} y2={lb.y}/>
               {[{p:a,q:la},{p:b,q:lb}].map((p,j)=><line key={j} className="sm-dimension-line" x1={p.p.x} y1={p.p.y} x2={p.q.x+nx*5} y2={p.q.y+ny*5}/>)}
               <line className="sm-edge-hit" x1={a.x} y1={a.y} x2={b.x} y2={b.y}/>
               {label.leader?<line className="sm-dimension-leader" x1={mid.x} y1={mid.y} x2={labelCenter.x} y2={labelCenter.y}/>:null}
-              <g className="sm-dimension-label" data-dimension-label="true" data-label-angle={label.angle} data-short-edge={label.lift>0}
+              <g className="sm-dimension-label" data-active-dimension={selectedEdge?.partId===shape.id&&selectedEdge.edge===edge} data-dimension-label="true" data-label-angle={label.angle} data-short-edge={label.lift>0}
                 transform={'translate('+labelCenter.x+' '+labelCenter.y+') rotate('+label.angle+')'}>
-                <rect data-dimension="true" className="sm-label-bg" x={-label.width/2} y={-label.height/2} width={label.width} height={label.height} rx="6" role={directMode?'button':undefined} tabIndex={directMode?0:undefined} aria-label={directMode?'Edit finished dimension '+shape.name+' '+edge:undefined} onKeyDown={e=>{if(directMode&&(e.key==='Enter'||e.key===' ')){e.preventDefault();e.stopPropagation();onDimension?.({partId:shape.id,edge})}}}/>
+                <rect data-dimension="true" className="sm-label-bg" x={-label.width/2} y={-label.height/2} width={label.width} height={label.height} rx="6" role={directMode?'button':undefined} tabIndex={directMode?0:undefined} aria-label={directMode?'Edit finished dimension '+shape.name+' '+edge:undefined} onKeyDown={e=>{if(directMode&&(e.key==='Enter'||e.key===' ')){e.preventDefault();e.stopPropagation();holdMeasurementView();onDimension?.({partId:shape.id,edge})}}}/>
                 {formula?<text className="sm-edge-formula" x="0" y="-6" textAnchor="middle">{formula}</text>:null}
                 <text className="sm-edge-value" x="0" y={formula?15:6} textAnchor="middle">{n===null?'?':formatLength(n,unit).replace('待量 / Unknown','?')}</text>
                 {shape.fieldRecords.filter(r=>r.kind==='note'&&r.edge===edge&&r.text.trim()).slice(0,1).map(r=><text key={r.id} className="sm-direct-note-pin" textAnchor="middle" x="0" y={noteSide*(label.height/2+31)}>{r.kind==='note'?'✎ '+r.text.slice(0,24)+(r.text.length>24?'…':''):''}</text>)}
@@ -400,7 +376,7 @@ export default function MeasureCanvas({ allowanceHighlight, area, areas, wallSke
             const chain=sinkChainPoints(ref,shape,g,(index+1)/(sinks.length+1))?.map(local)
             if(!chain)return null
             const readings=sinkDimensions(shape,ref,unit)
-            return <g className="sm-sink-chain" data-chain-ref={ref.id} key={'chain-'+ref.id}>
+            return <g className="sm-sink-chain" data-active-reference={selectedReference===ref.id} data-chain-ref={ref.id} key={'chain-'+ref.id}>
               {(['left','right'] as const).map((side,i)=>{
                 const a=chain[i],b=chain[i+1],mid={x:(a.x+b.x)/2,y:(a.y+b.y)/2}
                 const angle=a.x===b.x?-90:0
@@ -420,8 +396,8 @@ export default function MeasureCanvas({ allowanceHighlight, area, areas, wallSke
             const point=rg?.point?local(rg.point):ref.kind==='sink'?sinkPin(ref,shape,g,local,item.width,item.height):{x:item.width*.5,y:item.height*.5}
             const positioned=ref.kind==='sink'?value(ref.x)!==null:!!rg?.point
             const sinkNumber=shape.references.filter(r=>r.kind==='sink').findIndex(r=>r.id===ref.id)+1
-            return <g key={'pin-'+ref.id} className="sm-direct-sink-pin" data-sink-ref={ref.id} data-x-only={ref.kind==='sink'&&value(ref.y)===null} transform={'translate('+point.x+' '+point.y+')'} role="button" tabIndex={0}
-              aria-label={'Edit '+(ref.kind==='sink'?'Sink Center':'Cooktop')+' location'} onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();onReference?.(shape.id,ref.id)}}}>
+            return <g key={'pin-'+ref.id} className="sm-direct-sink-pin" data-active-reference={selectedReference===ref.id} data-sink-ref={ref.id} data-x-only={ref.kind==='sink'&&value(ref.y)===null} transform={'translate('+point.x+' '+point.y+')'} role="button" tabIndex={0}
+              aria-label={'Edit '+(ref.kind==='sink'?'Sink Center':'Cooktop')+' location'} onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();holdMeasurementView();onReference?.(shape.id,ref.id)}}}>
               <title>{ref.fromX+' '+ref.basis+' · '+formatLength(value(ref.x),unit)}</title>
               <rect x="-38" y="-18" width="76" height="36" rx="8" fillOpacity={g.top&&ref.kind==='sink'?0:1} style={g.top&&ref.kind==='sink'?{stroke:'none'}:undefined}/>
               {g.top&&ref.kind==='sink'&&sinkChainPoints(ref,shape,g,.5)?null:<text textAnchor="middle" y="5">{ref.kind==='sink'?'S'+sinkNumber+' '+ref.fromX+' '+(ref.basis==='cabinet'?'Cab':'Fin')+' '+(positioned?formatLength(value(ref.x),unit):'?'):'Cooktop'}{ref.kind==='sink'?'':positioned?'':' ?'}</text>}
@@ -460,12 +436,17 @@ export default function MeasureCanvas({ allowanceHighlight, area, areas, wallSke
         </g>
       })}
     </svg>
+    {!layout.length&&!canvasNotes.length&&!wallSketches.length&&!notePlacement&&wallDraft===null?<div className="sm-empty"><h2>Add the first part</h2><p>Choose Rectangle or L-shape, then tap the edge you measured.</p></div>:null}
+    <p className="sm-canvas-hint">{moving?'Move selected part · tap Done moving to measure edges':'Tap edge to measure · tap part then drag inside it to move · blank space pans · two fingers zoom'}</p>
+    </div>
+    {editor?<div className="sm-measurement-dock">
+      <div className="sm-measurement-context">{editor}</div>
+      <MeasurementKeypad/>
+    </div>:null}
+    </div>
     {paintToolbar}
     {wallEditor?<div className="sm-wall-editor-slot">{wallEditor}</div>:null}
     {notePlacement?<div className="sm-note-placement" role="status">Tap the drawing to point your note here · <button type="button" onClick={onCancelNotePlacement}>Cancel</button></div>:null}
     {noteEditor?<div className="sm-note-editor-slot">{noteEditor}</div>:null}
-    {floatingEditor&&(selectedEdge||selectedReference)&&editorAnchor?<div className="sm-canvas-floating" style={{left:editorAnchor.x,top:editorAnchor.y}}>{floatingEditor}</div>:null}
-    {!layout.length&&!canvasNotes.length&&!wallSketches.length&&!notePlacement&&wallDraft===null?<div className="sm-empty"><h2>Add the first part</h2><p>Choose Rectangle or L-shape, then tap the edge you measured.</p></div>:null}
-    <p className="sm-canvas-hint">{moving?'Move selected part · tap Done moving to measure edges':'Tap edge to measure · tap part then drag inside it to move · blank space pans · two fingers zoom'}</p>
   </div>
 }
