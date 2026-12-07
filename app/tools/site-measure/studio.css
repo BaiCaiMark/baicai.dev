@@ -548,11 +548,7 @@ html.sm-v2-open .site-header,html.sm-v2-open .site-footer,html.sm-v2-open .skip-
 }
 
 @media (max-height:700px) and (orientation:portrait){
-  .sm-measurement-dock:has(.sm-measurement-keypad){
-    max-height:min(73%,calc(100% - 166px))
-  }
-}
-@media (max-height:600px) and (orientation:portrait){
+  /* The keypad shows the active dimension and provides Done in this compact layout. */
   .sm-measurement-dock:has(.sm-measurement-keypad) .sm-dimension-editor header{display:none}
 }
 
