@@ -31,12 +31,11 @@ test('every L and rectangular edge stays legible at all supported rotation/mirro
   }
 })
 
-test('short edges use a leader instead of covering the adjacent edge',()=>{
-  assert.equal(dimensionLabelLayout(p(0,0),p(40,0),false).lift,46)
-  assert.equal(dimensionLabelLayout(p(0,0),p(40,0),true).lift,60)
-  assert.equal(dimensionLabelLayout(p(0,0),p(220,0),true).lift,0)
-  assert.deepEqual(
-    (({width,height})=>({width,height}))(dimensionLabelLayout(p(0,0),p(40,0),true)),
-    {width:144,height:48}
-  )
+test('short edges use a leader, while a typical 22 1/2-inch depth fits without one',()=>{
+  assert.ok(dimensionLabelLayout(p(0,0),p(40,0),false,'6″').lift>0)
+  assert.ok(dimensionLabelLayout(p(0,0),p(40,0),true,'7″','6 + 1').lift>0)
+  const typical=22.5*25.4*.2
+  const label=dimensionLabelLayout(p(0,0),p(0,typical),true,'22 1/2″','21 + 1 1/2')
+  assert.equal(label.lift,0)
+  assert.ok(label.width<typical && label.height<40)
 })

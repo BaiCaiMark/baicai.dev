@@ -4,6 +4,7 @@ import QuantityField from './QuantityField'
 import { calculate, bounds } from '../core/geometry'
 import { edgeOrder, quantity, setTreatment, treatmentOf, value, type Edge, type Project, type Shape, type Treatment } from '../core/model'
 import { formatLength } from '../core/units'
+import { needsQuadRelationships, rectangleTemplateLength } from '../core/quadrilateral'
 
 const edgeLabel: Record<Edge,string> = {
   back:'Back',right:'Right',front:'Front',left:'Left',innerX:'Inner horizontal',innerY:'Inner vertical',
@@ -18,12 +19,13 @@ type Props={project:Project;shape:Shape;edge:Edge|null;onChange:(recipe:(s:Shape
 export default function QuickMeasurePanel({project,shape,edge,onChange,onEnd,onClose,onDetails}:Props) {
   const [active,setActive]=useState<Edge|null>(edge)
   const sides=edgeOrder(shape),selected=active??'front'
-  const g=calculate(shape),w=value(shape.dimensions.width),h=value(shape.dimensions.height)
+  const g=calculate(shape),w=rectangleTemplateLength(shape,'back'),h=rectangleTemplateLength(shape,'right')
   const rect=shape.template==='rectangle',step=shape.profile==='vanity-step'
   const chosen=treatmentOf(shape,selected)
   const allowance=shape.allowances[selected]
-  const length=rect&&shape.basis==='cabinet'?formula(w,value(shape.allowances.left),value(shape.allowances.right),project.unit):null
-  const depth=rect&&shape.basis==='cabinet'?formula(h,value(shape.allowances.back),value(shape.allowances.front),project.unit):null
+  const simple=rect&&shape.basis==='cabinet'&&!needsQuadRelationships(shape)
+  const length=simple?formula(w,value(shape.allowances.left),value(shape.allowances.right),project.unit):null
+  const depth=simple?formula(h,value(shape.allowances.back),value(shape.allowances.front),project.unit):null
   const missing=sides.filter(e=>value(shape.allowances[e])===null)
   const bb=g.top?bounds(g.top):null
   const ready=!!g.top
@@ -55,7 +57,7 @@ export default function QuickMeasurePanel({project,shape,edge,onChange,onEnd,onC
         {missing.length?<button className="sm-quick-fill" onClick={()=>{onChange(s=>{for(const e of missing){s.allowances[e]= {...quantity('0',project.unit,'default'),defaultRevision:project.defaults.revision}}});onEnd()}}>Set {missing.map(e=>edgeLabel[e]).join(', ')} unknown overhang to 0</button>:null}
       </section>
       <section className="sm-quick-result">
-        {shape.basis==='cabinet'&&rect?<><strong>Cabinet → Finished</strong><p>Length · {length}</p><p>Depth · {depth}</p></>:null}
+        {simple?<><strong>Cabinet → Finished</strong><p>Length · {length}</p><p>Depth · {depth}</p></>:null}
         {ready&&bb?<p className="sm-quick-final">Finished: {formatLength(bb.width,project.unit)} × {formatLength(bb.height,project.unit)}</p>:<p className="sm-quick-notice">Not ready: {g.errors.slice(0,3).join('; ')}. You can keep these measurements and finish later.</p>}
       </section>
       <button className="sm-quick-details" onClick={onDetails}>More details · Sink Center, Notes, references, advanced settings →</button>

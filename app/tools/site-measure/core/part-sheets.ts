@@ -1,18 +1,22 @@
 import type { jsPDF } from 'jspdf'
-import { area, calculate, referenceGeometry, type Point } from './geometry'
-import { edgeOrder, treatmentOf, value, type Project } from './model'
+import { area, referenceGeometry, type Point } from './geometry'
+import { edgeOrder, isQuadEdge, treatmentOf, value, type Project } from './model'
 import type { projectCanvasItems } from './project-canvas'
-import { finishedEdgeReading, finishedFormula } from './worksheet'
+import { canvasReading, finishedFormula } from './worksheet'
 import { formatLength } from './units'
 import { sinkChainPoints, sinkDimensions, sinkDimensionText } from './sink-dimensions'
 import { fieldMeasurementText } from './field'
+import { measuredQuadLength, needsQuadRelationships, quadLength } from './quadrilateral'
 
 type Part = ReturnType<typeof projectCanvasItems>[number]
 
 /** Compose each detail in paper millimetres. The saved canvas arrangement is only used for the overview. */
 export function drawPartSheets(pdf: jsPDF, project: Project, part: Part) {
   const { shape } = part
-  const geometry = calculate(shape)
+  const geometry = part.geometry
+  const custom = needsQuadRelationships(shape)
+  const showRaw = shape.template==='rectangle' &&
+    (custom || !!shape.quadrilateral?.[shape.basis]?.front?.input.trim() || !!shape.quadrilateral?.[shape.basis]?.left?.input.trim())
   const sinks = shape.references.filter(r => r.kind === 'sink')
   const unit = project.unit
   const length = (n: number | null) => n === null ? '?' : formatLength(n, unit)
@@ -28,6 +32,9 @@ export function drawPartSheets(pdf: jsPDF, project: Project, part: Part) {
     pdf.setFontSize(9)
     pdf.text((part.guide ? 'INCOMPLETE · ' : '') + 'Field drawing · ' + unit +
       ' · dashed = cabinet · OH = overhang · green = polish · orange = miter', 12, 29)
+    if (part.guide && geometry.quadrilateral && geometry.errors.length) {
+      pdf.text(geometry.errors[0],12,34,{maxWidth:pdf.internal.pageSize.getWidth()-24})
+    }
     pdf.text(project.name.slice(0,60)+' · field measurements · verify on site · not to scale', 12, pdf.internal.pageSize.getHeight()-7)
   }
   for (let start = 0; start < Math.max(1,sinks.length); start += 3) {
@@ -35,7 +42,7 @@ export function drawPartSheets(pdf: jsPDF, project: Project, part: Part) {
     const w = pdf.internal.pageSize.getWidth(), h = pdf.internal.pageSize.getHeight()
     pdf.setFontSize(9)
     const noteLines=pdf.splitTextToSize(notes.join(' · '),w-24) as string[]
-    if(notes.length && noteLines.length<=2)pdf.text(noteLines,12,35)
+    if(notes.length && noteLines.length<=2)pdf.text(noteLines,12,part.guide&&geometry.quadrilateral?40:35)
     const group = sinks.slice(start,start+3)
     const top = 48, bottom = h-26-group.length*17
     const scale = Math.min((w-82)/Math.max(part.width,1), (bottom-top)/Math.max(part.height,1))
@@ -77,18 +84,21 @@ export function drawPartSheets(pdf: jsPDF, project: Project, part: Part) {
         const overhang=value(shape.allowances[edge])
         if(overhang!==0) label('OH '+length(overhang),offset(mid,-4),8,angle)
       }
-      if(shape.template==='rectangle'&&(edge==='front'||edge==='left'))return
-      const formula=finishedFormula(shape,edge,unit)
-      const finished=length(finishedEdgeReading(shape,edge))
+      if(shape.template==='rectangle'&&!showRaw&&(edge==='front'||edge==='left'))return
+      const finished=canvasReading(shape,edge,unit,geometry)
+      const raw=showRaw&&shape.basis==='cabinet'&&isQuadEdge(edge)?measuredQuadLength(shape,edge):null
+      const derived=showRaw&&shape.basis==='cabinet'&&isQuadEdge(edge)&&raw===null&&geometry.base?quadLength(geometry.base,edge):null
+      const formula=raw!==null&&finished.source==='finished'?'Cab '+length(raw):
+        derived!==null?'Cab '+length(derived)+' derived':finishedFormula(shape,edge,unit,geometry)
       pdf.setDrawColor(149,161,153)
       pdf.setLineWidth(0.18)
       line(a,offset(a,5)); line(b,offset(b,5)); line(offset(a,4),offset(b,4))
-      label(finished,offset(mid,7),9,angle)
+      label(finished.text,offset(mid,7),9,angle)
       if(formula) label(formula,offset(mid,12),8,angle)
     })
     const referenceColor: [number,number,number] = [48,97,131]
     group.forEach((ref,i)=>{
-      const readings=sinkDimensions(shape,ref,unit)
+      const readings=sinkDimensions(shape,ref,unit,geometry)
       const tag='S'+(start+i+1)
       pdf.setTextColor(...referenceColor);pdf.setDrawColor(...referenceColor)
       pdf.setLineWidth(0.24);pdf.setLineDashPattern([1,1],0)

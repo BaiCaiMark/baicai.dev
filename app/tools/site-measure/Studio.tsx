@@ -253,15 +253,16 @@ function StudioWorkspace() {
       }
     } catch (e) { setError('Export failed: ' + errorText(e)) } finally { setBusy(false) }
   }
-  const addShape = (template: Shape['template'] | 'vanity-step-left' | 'vanity-step-right' | 'island') => {
+  const addShape = (template: Shape['template'] | 'vanity-step-left' | 'vanity-step-right' | 'island' | 'vanity') => {
     if (!area || !project) return
     areaDetails.current?.removeAttribute('open')
     if (area.shapes.length >= 60 || project.areas.reduce((n, a) => n + a.shapes.length, 0) >= 200) { setError('Limit: 60 parts per area, 200 per project'); return }
     const s = template.startsWith('vanity-step-')
       ? newVanityStep(project, template === 'vanity-step-left' ? 'left' : 'right', area.shapes.length + 1)
-      : newShape(template === 'island' ? 'rectangle' : template as Shape['template'], project.unit, area.shapes.length + 1)
+      : newShape(template === 'island' || template === 'vanity' ? 'rectangle' : template as Shape['template'], project.unit, area.shapes.length + 1)
     if(directMode)s.name=nextPartNameForArea(area)
     if(template==='island')s.name=nextPartNameForArea({...area,name:'Island'})
+    if(template==='vanity')s.name=nextPartNameForArea({...area,name:'Vanity'})
     applyRectangleQuickDefaults(s,project)
     if(directMode){
       applyCanvasOpenDefaults(s,project)
@@ -284,7 +285,7 @@ function StudioWorkspace() {
     const item=owner?.shapes.find(s=>s.id===id)
     if(!item||!owner)return
     end();setAreaId(owner.id);setShapeId(id);setRenameDraft(item.name);setRenameId(id);renameCancelled.current=false
-    setSelectedEdge(null);setActiveRef(null);setPanelOpen(false);setMoving(null)
+    setSelectedEdge(null);setActiveRef(null);setPanelOpen(false);setDefaultsOpen(false);setMoving(null)
   }
   const finishRename=()=>{
     if(!renameCancelled.current&&area&&renameId){
@@ -327,7 +328,7 @@ function StudioWorkspace() {
   }, [immersive])
   return <div className="sm-studio" data-active={!!project} data-immersive={immersive} lang="en">
     {immersive&&project?<div className="sm-v2-dock" role="toolbar" aria-label="Workspace">
-      <div className="sm-v2-left"><button type="button" onClick={()=>{end();setWorkspaceOpen(false);setWorkspaceMenuOpen(false);setAddMenuOpen(false);setPartToolsOpen(false);setPaintOpen(false);setPaintTreatment(null);setDefaultsOpen(false);setPanelOpen(false);setSelectedEdge(null);setActiveRef(null);setNoteTool(null);setNoteDraft(null);setWallDraft(null);setSelectedWallId(null)}} aria-label="Back to projects">← Projects</button><strong title={project.name}>{project.name}</strong></div>
+      <div className="sm-v2-left"><button type="button" onClick={()=>{end();setWorkspaceOpen(false);setRenameId(null);setWorkspaceMenuOpen(false);setAddMenuOpen(false);setPartToolsOpen(false);setPaintOpen(false);setPaintTreatment(null);setDefaultsOpen(false);setPanelOpen(false);setSelectedEdge(null);setActiveRef(null);setNoteTool(null);setNoteDraft(null);setWallDraft(null);setSelectedWallId(null)}} aria-label="Back to projects">← Projects</button><strong title={project.name}>{project.name}</strong></div>
       <div className="sm-v2-right">
         <button type="button" onClick={()=>dispatch({type:'undo'})} disabled={!history.past.length} aria-label="Undo">↶</button>
         <button type="button" onClick={()=>dispatch({type:'redo'})} disabled={!history.future.length} aria-label="Redo">↷</button>
@@ -341,6 +342,7 @@ function StudioWorkspace() {
       <strong>Add to canvas</strong>
       <button onClick={()=>{addShape('rectangle');setAddMenuOpen(false)}}>＋ Rectangle</button>
       <button onClick={()=>{addShape('island');setAddMenuOpen(false)}}>＋ Island</button>
+      <button onClick={()=>{addShape('vanity');setAddMenuOpen(false)}}>＋ Vanity</button>
       <button onClick={()=>{addShape('l');setAddMenuOpen(false)}}>＋ L-shape</button>
       <button onClick={()=>{addShape('vanity-step-left');setAddMenuOpen(false)}}>＋ Vanity Step · Deep Left</button>
       <button onClick={()=>{addShape('vanity-step-right');setAddMenuOpen(false)}}>＋ Vanity Step · Deep Right</button>
@@ -455,6 +457,9 @@ function StudioWorkspace() {
               <button type="button" className="sm-paint-exit" onClick={()=>{setPaintOpen(false);setPaintTreatment(null)}}>Done</button>
               <small>{paintTreatment?'Tap finished edges · '+paintTreatment:'Choose a finish, then tap edges'}</small>
             </div>:null}
+            nameEditor={renameId===shape?.id?<><input className="sm-inline-part-name" aria-label="Part name" value={renameDraft} maxLength={120} onChange={e=>setRenameDraft(e.target.value)}
+              onBlur={finishRename} onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();e.currentTarget.blur()}else if(e.key==='Escape'){renameCancelled.current=true;e.currentTarget.blur()}}}/>
+              <button type="button" aria-label="Save part name" onPointerDown={e=>e.preventDefault()} onClick={finishRename}>Done</button></>:null}
             allowanceHighlight={dimensionMode&&allowanceEdge?.partId===shape?.id&&allowanceEdge?.dimension===selectedEdge?allowanceEdge?.edge:null}
             editor={defaultsOpen?<section className="sm-direct-editor sm-dock-defaults" aria-label="Project overhang defaults"><header><div><strong>Project overhang defaults</strong></div><button type="button" aria-label="Close overhang defaults" onClick={()=>{end();setDefaultsOpen(false)}}>×</button></header><p>Apply only to a named edge. Changing these values does not change existing parts.</p>{(['end','front'] as const).map(key=><QuantityField key={key} label={key==='end'?'Typical end overhang':'Typical front overhang'} quantity={project.defaults[key]} unit={project.unit} allowance onEnd={end} onChange={q=>edit(p=>{p.defaults[key]=q;p.defaults.revision++},'default-'+key)}/>)}</section>
               :shape&&panelOpen?(advanced?
@@ -476,11 +481,7 @@ function StudioWorkspace() {
                     onClose={()=>setActiveRef(null)} onAdvanced={()=>{setPanelOpen(true);setAdvanced(true);setActiveRef(null)}}/>)
               :null}
             toolbar={shape&&(!immersive||partToolsOpen)?<div className="sm-part-toolbar" role="toolbar" aria-label="Selected part actions">
-              {renameId===shape.id?
-                <><input className="sm-inline-part-name" aria-label="Part name" autoFocus value={renameDraft} maxLength={120} onChange={e=>setRenameDraft(e.target.value)}
-                  onBlur={finishRename} onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();e.currentTarget.blur()}else if(e.key==='Escape'){renameCancelled.current=true;e.currentTarget.blur()}}}/>
-                  <button type="button" aria-label="Save part name" onPointerDown={e=>e.preventDefault()} onClick={finishRename}>Done</button></>
-                :<button type="button" className="sm-part-rename" aria-label={'Rename '+shape.name} onClick={()=>beginRename(shape.id)}><span className="sm-rename-text">{shape.name}</span> <span className="sm-rename-pencil" aria-hidden="true">✎</span></button>}
+              <button type="button" className="sm-part-rename" aria-label={'Rename '+shape.name} onClick={()=>beginRename(shape.id)}><span className="sm-rename-text">{shape.name}</span> <span className="sm-rename-pencil" aria-hidden="true">✎</span></button>
               {deleteTarget===shape.id?<><span>Delete this part?</span><button className="sm-danger" onClick={removePart}>Delete part</button><button onClick={()=>setDeleteTarget(null)}>Cancel deletion</button></>:<>
                 <button onClick={()=>{end();setMoving(null);setDefaultsOpen(false);setPanelOpen(true);setSelectedEdge(null);setActiveRef(null);setAdvanced(false)}}>{directMode?'欄位設定':'Measure'}</button>
                 {directMode?<button onClick={addSinkDirect}>＋ Sink</button>:null}

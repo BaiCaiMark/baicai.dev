@@ -1,10 +1,11 @@
 'use client'
 import { useState } from 'react'
 import QuantityField from './QuantityField'
-import { edgeOrder, newReference, quantity, requiredParams, setBasis, uid, value, type Edge, type FieldRecord, type Project, type Quantity, type Shape } from '../core/model'
+import { edgeOrder, isQuadEdge, newReference, quadReading, quantity, requiredParams, setBasis, setQuadReading, uid, value, type Edge, type FieldRecord, type Project, type Quantity, type Shape } from '../core/model'
 import { calculate, measurementRows } from '../core/geometry'
 import { edgeControl, finishedEdgeReading, edgeNames, fieldMeasurementText, partSize } from '../core/worksheet'
 import { formatLength } from '../core/units'
+import { needsQuadRelationships } from '../core/quadrilateral'
 
 type Props = { project: Project; shape: Shape; edge: Edge | null; onChange: (recipe: (s: Shape) => void, group?: string) => void; onEnd: () => void; onClose: () => void; onRemove: () => void }
 export default function PartEditor({ project, shape, edge, onChange, onEnd, onClose, onRemove }: Props) {
@@ -19,18 +20,24 @@ export default function PartEditor({ project, shape, edge, onChange, onEnd, onCl
   const allowance=(e:Edge,q:Quantity)=>onChange(s=>{s.allowances[e]=q},shape.id+e)
   const finished=edge?finishedEdgeReading(shape,edge):null
   const endEdges:Edge[]=control?.parameter==='width'?['left','right']:control?.parameter==='height'?['back','front']:control?.parameter==='legX'?['back','innerX']:['left','innerY']
-  const baseValue=control?.parameter?value(shape.dimensions[control.parameter]):null
+  const quad = shape.template==='rectangle' && edge && isQuadEdge(edge) ? edge : null
+  const raw = quad ? quadReading(shape,quad)??quantity('',project.unit) : control?.parameter?shape.dimensions[control.parameter]:null
+  const baseValue=raw ? value(raw) : null
   return <aside className="sm-context" aria-label="Measurement editor">
     <header className="sm-context-heading"><div><span>{edge?'SELECTED EDGE':'PART'}</span><h2>{edge?edgeNames[edge]:shape.name}</h2><p>{edge?shape.name:partSize(shape,project.unit)}</p>{edge?<p className="sm-header-result">Finished: {formatLength(finished,project.unit)}</p>:null}</div><button className="sm-primary sm-editor-done" onClick={()=>{onEnd();onClose()}}>Done</button></header>
     <div className="sm-context-body">
       {edge&&control?<section className="sm-edge-editor">
-        <p className="sm-measure-hint">{control.parameter?control.label+' · changes this part’s geometry.':'Calculated edge · record a separate reading to check it.'}</p>
-        {control.parameter?<QuantityField key={shape.id+edge+shape.basis} id="sm-edge-measurement" autoFocus label={shape.basis==='cabinet'?'Cabinet measurement':'Finished measurement'} quantity={shape.dimensions[control.parameter]} unit={project.unit} onEnd={onEnd} onChange={q=>onChange(s=>{s.dimensions[control.parameter!]=q},shape.id+control.parameter)}/>:<div className="sm-derived"><strong>{formatLength(finished,project.unit)}</strong><p>{control.relationship}</p><p>Changing a reference reading will not change other measurements.</p></div>}
+        <p className="sm-measure-hint">{raw?control.label+' · changes this part’s geometry.':'Calculated edge · record a separate reading to check it.'}</p>
+        {raw?<QuantityField key={shape.id+edge+shape.basis} id="sm-edge-measurement" autoFocus label={shape.basis==='cabinet'?'Cabinet measurement':'Finished measurement'} quantity={raw} unit={project.unit} onEnd={onEnd}
+          onChange={q=>onChange(s=>{
+            if(quad)setQuadReading(s,quad,q)
+            else if(control.parameter)s.dimensions[control.parameter]=q
+          },shape.id+(quad??control.parameter))}/>:<div className="sm-derived"><strong>{formatLength(finished,project.unit)}</strong><p>{control.relationship}</p><p>Changing a reference reading will not change other measurements.</p></div>}
         {shape.basis==='cabinet'&&!shape.wallAllowances?.[edge]?<section className="sm-selected-allowance" aria-label="Selected edge overhang">
           <p>Moves this edge outward; changes neighboring run lengths. Blank stays unknown.</p>
           <QuantityField label={'Overhang on '+edgeNames[edge]} quantity={shape.allowances[edge]} unit={project.unit} allowance onEnd={onEnd} onChange={q=>allowance(edge,q)}/>
         </section>:null}
-        <div className="sm-finished"><span>Finished edge</span><strong>{formatLength(finished,project.unit)}</strong>{shape.basis==='cabinet'&&control.parameter?<small>{[value(shape.allowances[endEdges[0]]),baseValue,value(shape.allowances[endEdges[1]])].map(n=>formatLength(n,project.unit)).join(' + ')} = {formatLength(finished,project.unit)}<br/>{endEdges.map(e=>edgeNames[e]+': '+formatLength(value(shape.allowances[e]),project.unit)).join(' · ')}</small>:null}</div>
+        <div className="sm-finished"><span>Finished edge</span><strong>{formatLength(finished,project.unit)}</strong>{shape.basis==='cabinet'&&control.parameter&&!needsQuadRelationships(shape)?<small>{[value(shape.allowances[endEdges[0]]),baseValue,value(shape.allowances[endEdges[1]])].map(n=>formatLength(n,project.unit)).join(' + ')} = {formatLength(finished,project.unit)}<br/>{endEdges.map(e=>edgeNames[e]+': '+formatLength(value(shape.allowances[e]),project.unit)).join(' · ')}</small>:null}</div>
         <div className="sm-actions"><button onClick={()=>addRecord('measurement')}>＋ Reference measurement</button><button onClick={()=>addRecord('note')}>＋ Edge note</button></div>
         {shape.basis==='cabinet'?<section>
           <details className="sm-section-details"><summary>Overhangs · all part allowances</summary>{edgeOrder(shape).filter(e=>e!==edge&&!shape.wallAllowances?.[e]).map(e=><div key={e} className="sm-allowance-row"><QuantityField label={edgeNames[e]+' overhang'} quantity={shape.allowances[e]} unit={project.unit} allowance onEnd={onEnd} onChange={q=>allowance(e,q)}/></div>)}</details>

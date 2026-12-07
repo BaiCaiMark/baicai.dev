@@ -1,23 +1,24 @@
 'use client'
 import { useCallback, useLayoutEffect, useMemo, useRef, useState, type PointerEvent, type ReactNode } from 'react'
-import { calculate, referenceGeometry, area as polygonArea, type Bounds, type Point } from '../core/geometry'
+import { referenceGeometry, area as polygonArea, type Bounds, type Point } from '../core/geometry'
 import { sinkPin } from './sink-pin'
 import { MeasurementKeypad } from './MeasurementKeypad'
 import { sinkChainPoints, sinkDimensions, sinkDimensionText } from '../core/sink-dimensions'
 import { placeDimensionLabels } from './dimension-label'
 import { canvasNoteLines, noteCardHeight, NOTE_WIDTH } from '../core/canvas-notes'
 import { wallPath, WALL_MAX_POINTS } from '../core/wall-sketch'
-import { edgeOrder, treatmentOf, value, type Area, type Edge, type CanvasNote, type WallSketch } from '../core/model'
+import { edgeOrder, quadEdges, treatmentOf, value, type Area, type Edge, type CanvasNote, type WallSketch } from '../core/model'
 import { projectCanvasItems } from '../core/project-canvas'
-import { edgeNames, edgeLength, finishedEdgeReading } from '../core/worksheet'
+import { canvasReading, edgeNames, edgeLength } from '../core/worksheet'
 import { nearestEdge, type ScreenEdge } from './touch'
 import { formatLength, type Unit } from '../core/units'
 
 export type EdgeSelection = { partId: string; edge: Edge }
-type Props = { allowanceHighlight?:Edge|null; area: Area; areas: Area[]; wallSketches: WallSketch[]; wallDraft: Point[] | null; wallEditor?: ReactNode; onWallStroke:(points:Point[])=>void; onSelectWall:(id:string)=>void; selectedWallId?:string|null; canvasNotes: CanvasNote[]; notePlacement?: boolean; selectedCanvasNoteId?: string | null; noteEditor?: ReactNode; onPickNoteTarget: (point: Point) => void; onCancelNotePlacement: () => void; onSelectCanvasNote: (id: string) => void; onMoveCanvasNote: (id: string, point: Point) => void; fitRequest?: number; roomFocus?: {id:string} | null; selected: string | null; selectedEdge: EdgeSelection | null; selectedReference?: string | null; editor?: ReactNode; paintToolbar?: ReactNode; paintTreatment?: string | null; directMode?: boolean; unit: Unit; snapEnabled?: boolean; orthoEnabled?: boolean; moving: string | null; toolbar: ReactNode; onSelect: (id: string) => void; onEdge: (selection: EdgeSelection) => void; onDimension?: (selection: EdgeSelection) => void; onRename?: (id:string) => void; onReference?: (partId: string, refId: string) => void; onPlace: (id: string, position: Point) => void }
+type Props = { allowanceHighlight?:Edge|null; area: Area; areas: Area[]; wallSketches: WallSketch[]; wallDraft: Point[] | null; wallEditor?: ReactNode; onWallStroke:(points:Point[])=>void; onSelectWall:(id:string)=>void; selectedWallId?:string|null; canvasNotes: CanvasNote[]; notePlacement?: boolean; selectedCanvasNoteId?: string | null; noteEditor?: ReactNode; onPickNoteTarget: (point: Point) => void; onCancelNotePlacement: () => void; onSelectCanvasNote: (id: string) => void; onMoveCanvasNote: (id: string, point: Point) => void; fitRequest?: number; roomFocus?: {id:string} | null; selected: string | null; selectedEdge: EdgeSelection | null; selectedReference?: string | null; editor?: ReactNode; nameEditor?: ReactNode; paintToolbar?: ReactNode; paintTreatment?: string | null; directMode?: boolean; unit: Unit; snapEnabled?: boolean; orthoEnabled?: boolean; moving: string | null; toolbar: ReactNode; onSelect: (id: string) => void; onEdge: (selection: EdgeSelection) => void; onDimension?: (selection: EdgeSelection) => void; onRename?: (id:string) => void; onReference?: (partId: string, refId: string) => void; onPlace: (id: string, position: Point) => void }
 const path = (points: Point[]) => points.map((p,i)=>(i?'L':'M')+p.x+','+p.y).join(' ')+' Z'
-export default function MeasureCanvas({ allowanceHighlight, area, areas, wallSketches, wallDraft, wallEditor, onWallStroke, onSelectWall, selectedWallId=null, canvasNotes, notePlacement = false, selectedCanvasNoteId = null, noteEditor, onPickNoteTarget, onCancelNotePlacement, onSelectCanvasNote, onMoveCanvasNote, fitRequest=0, roomFocus, selected, selectedEdge, selectedReference, editor, paintToolbar, paintTreatment, directMode, unit, moving, toolbar, snapEnabled = true, orthoEnabled = false, onSelect, onEdge, onDimension, onRename, onReference, onPlace }: Props) {
+export default function MeasureCanvas({ allowanceHighlight, area, areas, wallSketches, wallDraft, wallEditor, onWallStroke, onSelectWall, selectedWallId=null, canvasNotes, notePlacement = false, selectedCanvasNoteId = null, noteEditor, onPickNoteTarget, onCancelNotePlacement, onSelectCanvasNote, onMoveCanvasNote, fitRequest=0, roomFocus, selected, selectedEdge, selectedReference, editor, nameEditor, paintToolbar, paintTreatment, directMode, unit, moving, toolbar, snapEnabled = true, orthoEnabled = false, onSelect, onEdge, onDimension, onRename, onReference, onPlace }: Props) {
   const svg = useRef<SVGSVGElement>(null), shell = useRef<HTMLDivElement>(null)
+  const renamePanel = useRef<HTMLDivElement>(null)
   const pointers = useRef(new Map<number,Point>())
   const gesture = useRef<{center:Point;distance:number;box:Bounds;scale:number;anchor:Point} | null>(null)
   const start = useRef<{x:number;y:number;wallId:string|null;noteId:string|null;notePosition:Point|null;partId:string|null;edge:Edge|null;dimension:boolean;nameTap:boolean;refId:string|null;position:Point|null;handle:boolean} | null>(null)
@@ -118,9 +119,10 @@ export default function MeasureCanvas({ allowanceHighlight, area, areas, wallSke
     return()=>observer.disconnect()
   },[])
   const hasEditor=!!editor
+  const isRenaming=!!nameEditor
   useLayoutEffect(()=>{
     const node=shell.current,viewport=window.visualViewport
-    if(!hasEditor || !node || !viewport)return
+    if((!hasEditor && !isRenaming) || !node || !viewport)return
     const fitSystemKeyboard=()=>{
       node.style.setProperty('--sm-system-keyboard',Math.max(0,window.innerHeight-viewport.height-viewport.offsetTop)+'px')
       const field=document.activeElement
@@ -133,7 +135,30 @@ export default function MeasureCanvas({ allowanceHighlight, area, areas, wallSke
       viewport.removeEventListener('resize',fitSystemKeyboard)
       node.style.removeProperty('--sm-system-keyboard')
     }
-  },[hasEditor])
+  },[hasEditor,isRenaming])
+  useLayoutEffect(()=>{
+    const panel=renamePanel.current
+    const input=panel?.querySelector('input')
+    if(!isRenaming||!panel||!input)return
+    const frame=requestAnimationFrame(()=>{
+      input.focus({preventScroll:true})
+      input.select()
+    })
+    return()=>cancelAnimationFrame(frame)
+  },[isRenaming,selected])
+
+  useLayoutEffect(()=>{
+    const panel=renamePanel.current,node=svg.current
+    if(!isRenaming||!panel||!node)return
+    const title=[...node.querySelectorAll('[data-part-title]')].find(el=>el.closest('[data-shape]')?.getAttribute('data-shape')===selected)
+    if(!title)return
+    const stage=node.getBoundingClientRect(), name=title.getBoundingClientRect()
+    const left=Math.max(8,Math.min(stage.width-panel.offsetWidth-8,name.left-stage.left))
+    const top=Math.max(62,Math.min(stage.height-panel.offsetHeight-8,name.top-stage.top))
+    panel.style.left=left+'px'
+    panel.style.top=top+'px'
+  },[isRenaming,selected,box,canvasSize.width,canvasSize.height])
+
   const selectedPartId=selectedEdge?.partId, selectedEdgeName=selectedEdge?.edge
   useLayoutEffect(()=>{
     const node=svg.current
@@ -332,24 +357,37 @@ export default function MeasureCanvas({ allowanceHighlight, area, areas, wallSke
         {wallDraft.length>0?<circle cx={wallDraft[wallDraft.length-1].x} cy={wallDraft[wallDraft.length-1].y} r="6"/>:null}
       </g>:null}
       {layout.map(item=>{
-        const {shape,points,local}=item,position=drag?.id===shape.id?drag.position:{x:item.x,y:item.y},g=calculate(shape)
+        const {shape,points,local,geometry:g}=item,position=drag?.id===shape.id?drag.position:{x:item.x,y:item.y}
+        const anchor = shape.template==='rectangle'?shape.quadrilateral?.anchor:undefined
+        const anchorPoint = anchor&&g.base ? local(g.base[quadEdges.indexOf(anchor)]) : null
         const sign=polygonArea(points)>0?1:-1
-        return <g key={shape.id} data-shape={shape.id} data-room={item.areaId} transform={'translate('+position.x+' '+position.y+')'}>
-          <text x="0" y={directMode?"-110":"-78"} className="sm-part-title" data-part-title={directMode?'true':undefined} role={directMode?'button':undefined} tabIndex={directMode?0:undefined} aria-label={directMode?'Rename part '+shape.name:undefined} onKeyDown={e=>{if(directMode&&(e.key==='Enter'||e.key===' ')){e.preventDefault();e.stopPropagation();onRename?.(shape.id)}}}>{shape.name.length>36?shape.name.slice(0,35)+'…':shape.name}</text>
-          <text x="0" y={directMode?"-86":"-57"} className="sm-part-caption">{(areas.length>1?item.areaName+' · ':'')+(directMode?(g.top?'Finished':'Finished · incomplete'):(item.guide?'Incomplete · template not to scale':shape.basis==='cabinet'?'Cabinet + overhangs':'Finished measurements'))}{!directMode&&(shape.notes||shape.fieldRecords.length)?' · notes / checks in Edit':''}</text>
+        return <g key={shape.id} data-shape={shape.id} data-geometry-status={g.quadrilateral?.status} data-room={item.areaId} transform={'translate('+position.x+' '+position.y+')'}>
+          <g data-part-title={directMode?'true':undefined} role={directMode?'button':undefined} tabIndex={directMode?0:undefined}
+            aria-label={directMode?'Rename part '+shape.name:undefined}
+            onKeyDown={e=>{if(directMode&&(e.key==='Enter'||e.key===' ')){e.preventDefault();e.stopPropagation();onRename?.(shape.id)}}}>
+            {directMode?<rect className="sm-part-name-hit" x="-4" y={-102-Math.max(26,44*screenScale)}
+              width={Math.max(44*screenScale,Math.min(36,shape.name.length)*9+14)} height={Math.max(26,44*screenScale)}/>:null}
+            <text x="0" y={directMode?"-110":"-78"} className="sm-part-title">{shape.name.length>36?shape.name.slice(0,35)+'…':shape.name}</text>
+          </g>
+          <text x="0" y={directMode?"-86":"-57"} className="sm-part-caption">{(areas.length>1?item.areaName+' · ':'')+(directMode?(g.top?'Finished':g.quadrilateral?.status==='conflict'?'Geometry conflict':'Finished · incomplete'):(item.guide?'Incomplete · template not to scale':shape.basis==='cabinet'?'Cabinet + overhangs':'Finished measurements'))}{!directMode&&(shape.notes||shape.fieldRecords.length)?' · notes / checks in Edit':''}</text>
           <path className={item.guide?'sm-template-guide':'sm-top'} data-selected={selected===shape.id} d={path(points)} role="button" tabIndex={0} aria-label={'Part '+shape.name} onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();onSelect(shape.id)}}}/>
           {shape.basis==='cabinet'&&g.base?<path className="sm-cabinet" d={path(g.base.map(local))}/>:null}
+          {anchorPoint?<circle className="sm-geometry-anchor" data-reference-edge={anchor} cx={anchorPoint.x} cy={anchorPoint.y} r="5"><title>Reference edge: {anchor}</title></circle>:null}
           {item.guide&&!directMode?<text x={item.width/2} y={item.height/2} className="sm-guide-watermark" textAnchor="middle">MEASURE EDGES</text>:null}
           {edgeOrder(shape).map((edge,i)=>{
             const a=points[i],b=points[(i+1)%points.length],dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy),nx=sign*dy/len,ny=-sign*dx/len
-            const offset=34,la={x:a.x+nx*offset,y:a.y+ny*offset},lb={x:b.x+nx*offset,y:b.y+ny*offset},mid={x:(la.x+lb.x)/2,y:(la.y+lb.y)/2}
+            const offset=29,la={x:a.x+nx*offset,y:a.y+ny*offset},lb={x:b.x+nx*offset,y:b.y+ny*offset},mid={x:(la.x+lb.x)/2,y:(la.y+lb.y)/2}
             const active=selectedEdge?.partId===shape.id&&(allowanceHighlight??selectedEdge.edge)===edge
-            // Cabinet measurements may be used to solve the outline, but must never be displayed as finished dimensions.
-            const n=directMode?finishedEdgeReading(shape,edge):(g.top?edgeLength(shape,edge):shape.basis==='finished'?edgeLength(shape,edge,false):null)
             const label=labels.get(shape.id+':'+edge)!
             const {formula,center:labelCenter}=label
+            const legacy=directMode?null:edgeLength(shape,edge,shape.basis==='cabinet')
+            const reading=directMode?canvasReading(shape,edge,unit,g):{text:legacy===null?'?':formatLength(legacy,unit),source:'finished'}
             const radians=label.angle*Math.PI/180
             const noteSide=nx*(-Math.sin(radians))+ny*Math.cos(radians)>=0?1:-1
+            const hitWidth=Math.max(label.width,44*screenScale)
+            // Grow outward, leaving the physical edge available for fabrication actions.
+            const hitExtra=Math.max(0,44*screenScale-label.height)
+            const hitY=-label.height/2-(noteSide<0?hitExtra:0)
             return <g key={edge} data-edge={edge} role="button" tabIndex={0} aria-label={shape.name+' '+edgeNames[edge]} onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();if(directMode)holdMeasurementView();else setManual(liveBox.current);onEdge({partId:shape.id,edge})}}} className="sm-edge" data-selected={active} data-treatment={treatmentOf(shape,edge)??"unset"}>
               <line className="sm-edge-selection-halo" x1={a.x} y1={a.y} x2={b.x} y2={b.y}/>
               <line className="sm-edge-highlight" x1={a.x} y1={a.y} x2={b.x} y2={b.y}/>
@@ -359,9 +397,12 @@ export default function MeasureCanvas({ allowanceHighlight, area, areas, wallSke
               {label.leader?<line className="sm-dimension-leader" x1={mid.x} y1={mid.y} x2={labelCenter.x} y2={labelCenter.y}/>:null}
               <g className="sm-dimension-label" data-active-dimension={selectedEdge?.partId===shape.id&&selectedEdge.edge===edge} data-dimension-label="true" data-label-angle={label.angle} data-short-edge={label.lift>0}
                 transform={'translate('+labelCenter.x+' '+labelCenter.y+') rotate('+label.angle+')'}>
-                <rect data-dimension="true" className="sm-label-bg" x={-label.width/2} y={-label.height/2} width={label.width} height={label.height} rx="6" role={directMode?'button':undefined} tabIndex={directMode?0:undefined} aria-label={directMode?'Edit finished dimension '+shape.name+' '+edge:undefined} onKeyDown={e=>{if(directMode&&(e.key==='Enter'||e.key===' ')){e.preventDefault();e.stopPropagation();holdMeasurementView();onDimension?.({partId:shape.id,edge})}}}/>
-                {formula?<text className="sm-edge-formula" x="0" y="-6" textAnchor="middle">{formula}</text>:null}
-                <text className="sm-edge-value" x="0" y={formula?15:6} textAnchor="middle">{n===null?'?':formatLength(n,unit).replace('待量 / Unknown','?')}</text>
+                <rect className="sm-label-bg" x={-label.width/2} y={-label.height/2} width={label.width} height={label.height} rx="4"/>
+                <rect data-dimension="true" className="sm-dimension-hit" x={-hitWidth/2} y={hitY} width={hitWidth} height={label.height+hitExtra}
+                  role={directMode?'button':undefined} tabIndex={directMode?0:undefined} aria-label={directMode?'Edit finished dimension '+shape.name+' '+edge:undefined}
+                  onKeyDown={e=>{if(directMode&&(e.key==='Enter'||e.key===' ')){e.preventDefault();e.stopPropagation();holdMeasurementView();onDimension?.({partId:shape.id,edge})}}}/>
+                {formula?<text className="sm-edge-formula" x="0" y="-5" textAnchor="middle">{formula}</text>:null}
+                <text className="sm-edge-value" data-reading-source={reading.source} x="0" y={formula?10:5} textAnchor="middle">{reading.text}</text>
                 {shape.fieldRecords.filter(r=>r.kind==='note'&&r.edge===edge&&r.text.trim()).slice(0,1).map(r=><text key={r.id} className="sm-direct-note-pin" textAnchor="middle" x="0" y={noteSide*(label.height/2+31)}>{r.kind==='note'?'✎ '+r.text.slice(0,24)+(r.text.length>24?'…':''):''}</text>)}
               </g>
             </g>
@@ -377,7 +418,7 @@ export default function MeasureCanvas({ allowanceHighlight, area, areas, wallSke
           {shape.references.filter(ref=>ref.kind==='sink').map((ref,index,sinks)=>{
             const chain=sinkChainPoints(ref,shape,g,(index+1)/(sinks.length+1))?.map(local)
             if(!chain)return null
-            const readings=sinkDimensions(shape,ref,unit)
+            const readings=sinkDimensions(shape,ref,unit,g)
             return <g className="sm-sink-chain" data-active-reference={selectedReference===ref.id} data-chain-ref={ref.id} key={'chain-'+ref.id}>
               {(['left','right'] as const).map((side,i)=>{
                 const a=chain[i],b=chain[i+1],mid={x:(a.x+b.x)/2,y:(a.y+b.y)/2}
@@ -438,6 +479,7 @@ export default function MeasureCanvas({ allowanceHighlight, area, areas, wallSke
         </g>
       })}
     </svg>
+    {nameEditor?<div ref={renamePanel} className="sm-canvas-rename">{nameEditor}</div>:null}
     {!layout.length&&!canvasNotes.length&&!wallSketches.length&&!notePlacement&&wallDraft===null?<div className="sm-empty"><h2>Add the first part</h2><p>Choose Rectangle or L-shape, then tap the edge you measured.</p></div>:null}
     <p className="sm-canvas-hint">{moving?'Move selected part · tap Done moving to measure edges':'Tap edge to measure · tap part then drag inside it to move · blank space pans · two fingers zoom'}</p>
     </div>

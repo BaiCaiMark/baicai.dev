@@ -1,8 +1,11 @@
 'use client'
 import { MeasurementInput } from './MeasurementKeypad'
-import { edgeControl, edgeNames, finishedEdgeReading, displayedDimensionTerms } from '../core/worksheet'
+import { QuadRelationships } from './QuadRelationships'
+import { calculate } from '../core/geometry'
+import { needsQuadRelationships } from '../core/quadrilateral'
+import { edgeControl, edgeNames, finishedEdgeReading, displayedDimensionTerms, derivedQuadReading } from '../core/worksheet'
 import { numeric, formatLength } from '../core/units'
-import { quantity, setEdgeOpen, value, type Edge, type Param, type Project, type Quantity, type Shape } from '../core/model'
+import { isQuadEdge, quadReading, quantity, setEdgeOpen, setQuadReading, value, type Edge, type Param, type Project, type Quantity, type Shape } from '../core/model'
 
 type Props = {
   project: Project; shape: Shape; edge: Edge
@@ -17,17 +20,29 @@ function inputText(q:Quantity,unit:Project['unit']) {
 export default function CanvasDimensionEditor({project,shape,edge,onChange,onEnd,onClose,onHighlight}:Props) {
   const control=edgeControl(shape,edge)
   const terms=displayedDimensionTerms(shape,edge)
-  const current=finishedEdgeReading(shape,edge)
+  const geometry=calculate(shape)
+  const current=finishedEdgeReading(shape,edge,geometry)
+  const quad = shape.template==='rectangle' && isQuadEdge(edge) ? edge : null
+  const useSimpleFormula = !needsQuadRelationships(shape)
+  const derived = derivedQuadReading(shape,edge,geometry)
   const unit=project.unit
-  const renderInput=(q:Quantity,label:string,update:(text:string)=>void,allowance?:Edge)=><MeasurementInput
+  const renderInput=(q:Quantity,label:string,update:(text:string)=>void,allowance?:Edge,placeholder="?")=><MeasurementInput
     label={label} targetLabel={allowance ? label : label+' · '+edgeNames[edge]} unit={unit}
-    autoFocus={!allowance} value={inputText(q,unit)} placeholder="?"
+    autoFocus={!allowance} value={inputText(q,unit)} placeholder={placeholder}
     aria-invalid={!!q.input.trim() && value(q)===null}
     onChange={update} onEnd={onEnd} onDone={onClose}
     onActivate={()=>onHighlight(allowance??null)}/>
-  const field=(param:Param)=>renderInput(shape.dimensions[param],shape.basis==='cabinet'?'Cabinet size':'Finished size',text=>{
-    onChange(s=>{s.dimensions[param]=quantity(text,unit,'measured')},shape.id+param)
-  })
+  const field=(param:Param)=>{
+    const reading=quad ? quadReading(shape,quad)??quantity('',unit) : shape.dimensions[param]
+    const placeholder=derived===null?'?':formatLength(derived,unit).replace(/″$| mm$/,'')
+    return renderInput(reading,shape.basis==='cabinet'?'Cabinet size':'Finished size',text=>{
+      const q=quantity(text,unit,'measured')
+      onChange(s=>{
+        if (quad) setQuadReading(s,quad,q)
+        else s.dimensions[param]=q
+      },shape.id+(quad??param))
+    },undefined,placeholder)
+  }
   const allowanceField=(key:Edge,label:string)=>{
     const q=shape.allowances[key]
     const set=(text:string)=>onChange(s=>{s.allowances[key]=quantity(text,unit,'allowance')},shape.id+'overhang-'+key)
@@ -48,11 +63,11 @@ export default function CanvasDimensionEditor({project,shape,edge,onChange,onEnd
       <div data-measurement-readings>
         <div className="sm-dimension-formula">
           {allowanceField(terms.start,sideLabel[terms.start])}
-          <span className="sm-dimension-operator">＋</span>
+          <span className="sm-dimension-operator">{useSimpleFormula?"＋":""}</span>
           <div className="sm-dimension-cell sm-dimension-cabinet">
             <label>Cabinet</label>{field(terms.parameter)}
           </div>
-          <span className="sm-dimension-operator">{terms.endSign<0?'−':'＋'}</span>
+          <span className="sm-dimension-operator">{useSimpleFormula?(terms.endSign<0?'−':'＋'):''}</span>
           {allowanceField(terms.end,sideLabel[terms.end])}
         </div>
         <div className="sm-dimension-result"><span>Finished</span>
@@ -62,5 +77,6 @@ export default function CanvasDimensionEditor({project,shape,edge,onChange,onEnd
       :terms?.parameter && shape.basis==='finished' ?
         <div className="sm-dimension-finished"><label>Finished</label>{field(terms.parameter)}</div>
       :<p className="sm-direct-derived">Calculated: {current===null?'?':formatLength(current,unit)}. Edit a controlling dimension instead.</p>}
+    {quad?<QuadRelationships shape={shape} edge={quad} geometry={geometry} derived={derived} unit={unit} onChange={onChange} onEnd={onEnd}/>:null}
   </section>
 }

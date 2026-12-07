@@ -13,7 +13,21 @@ export const quantitySchema = z.object({
 export type Quantity = z.infer<typeof quantitySchema>
 export type Status = Quantity['status']
 export type Param = 'width' | 'height' | 'legX' | 'legY'
-export type Edge = 'back' | 'right' | 'front' | 'left' | 'innerX' | 'innerY'
+export const quadEdges = ['back', 'right', 'front', 'left'] as const
+const quadEdgeSchema = z.enum(quadEdges)
+export type QuadEdge = typeof quadEdges[number]
+export type Edge = QuadEdge | 'innerX' | 'innerY'
+export function isQuadEdge(edge: Edge): edge is QuadEdge { return edge !== 'innerX' && edge !== 'innerY' }
+export const quadCorners = ['backLeft', 'backRight', 'frontRight', 'frontLeft'] as const
+export const parallelPairs = ['backFront', 'leftRight'] as const
+const otherReadings = z.object({front: quantitySchema.optional(), left: quantitySchema.optional()}).strict()
+const quadrilateralSchema = z.object({
+  cabinet: otherReadings.optional(),
+  finished: otherReadings.optional(),
+  parallel: z.partialRecord(z.enum(parallelPairs), z.boolean()).optional(),
+  square: z.partialRecord(z.enum(quadCorners), z.boolean()).optional(),
+  anchor: quadEdgeSchema.optional(),
+}).strict()
 export const treatmentSchema = z.enum(['no-polish', 'polish', 'miter'])
 export type Treatment = z.infer<typeof treatmentSchema>
 export const referenceSchema = z.object({
@@ -51,6 +65,7 @@ export const shapeSchema = z.object({
   basis: z.enum(['cabinet', 'finished']),
   dimensions: dimensionsSchema,
   alternateDimensions: dimensionsSchema,
+  quadrilateral: quadrilateralSchema.optional(),
   allowances: z.object({
     back: quantitySchema, right: quantitySchema, front: quantitySchema,
     left: quantitySchema, innerX: quantitySchema, innerY: quantitySchema,
@@ -101,7 +116,35 @@ export function quantity(input = '', unit: Unit = 'in', origin: Quantity['origin
 }
 export function value(q: Quantity): number | null { return parseLength(q.input, q.unit) }
 export function requiredParams(shape: Shape): Param[] { return shape.template === 'rectangle' ? ['width', 'height'] : ['width', 'height', 'legX', 'legY'] }
-export function edgeOrder(shape: Shape): Edge[] { return shape.template === 'rectangle' ? ['back', 'right', 'front', 'left'] : ['back', 'right', 'innerX', 'innerY', 'front', 'left'] }
+export function edgeOrder(shape: Shape): Edge[] { return shape.template === 'rectangle' ? [...quadEdges] : ['back', 'right', 'innerX', 'innerY', 'front', 'left'] }
+// Legacy width/depth remain the raw Back/Right readings. Front/Left can be measured separately in either basis.
+export function quadReading(shape: Shape, edge: QuadEdge): Quantity | undefined {
+  switch (edge) {
+    case 'back': return shape.dimensions.width
+    case 'right': return shape.dimensions.height
+    default: return shape.quadrilateral?.[shape.basis]?.[edge]
+  }
+}
+export function setQuadReading(shape: Shape, edge: QuadEdge, reading: Quantity): void {
+  if (edge === 'back') shape.dimensions.width = reading
+  else if (edge === 'right') shape.dimensions.height = reading
+  else {
+    shape.quadrilateral ??= {}
+    const readings = shape.quadrilateral[shape.basis] ??= {}
+    readings[edge] = reading
+  }
+}
+export type QuadRelationship = {kind:'parallel'; key:typeof parallelPairs[number]} | {kind:'square'; key:typeof quadCorners[number]}
+export function setQuadRelationship(shape: Shape, relationship: QuadRelationship, enabled: boolean): void {
+  shape.quadrilateral ??= {}
+  if (relationship.kind === 'parallel') {
+    shape.quadrilateral.parallel ??= {}
+    shape.quadrilateral.parallel[relationship.key] = enabled
+  } else {
+    shape.quadrilateral.square ??= {}
+    shape.quadrilateral.square[relationship.key] = enabled
+  }
+}
 export function newShape(template: Shape['template'], unit: Unit, index = 1): Shape {
   return {
     id: uid(), name: (template === 'l' ? 'L-shape ' : 'Rectangle ') + index, template, basis: 'cabinet',

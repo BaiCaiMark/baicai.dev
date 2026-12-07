@@ -1,15 +1,16 @@
 import { value, type Reference, type Shape } from './model'
 import { formatLength, type Unit } from './units'
-import { bounds, type Geometry, type Point } from './geometry'
+import { bounds, calculate, type Geometry, type Point } from './geometry'
+import { rectangleTemplateLength, needsQuadRelationships } from './quadrilateral'
 
 type Side = Reference['fromX']
 type Reading = { mm: number | null; expression: string }
 
 /** An X reading always retains the side and datum the operator actually measured. */
-export function sinkDimensions(shape: Shape, ref: Reference, unit: Unit) {
+export function sinkDimensions(shape: Shape, ref: Reference, unit: Unit, geometry?: Geometry) {
   const raw = value(ref.x)
   const cabinet = shape.basis === 'cabinet'
-  const width = value(shape.dimensions.width)
+  const width = shape.template==='rectangle'?rectangleTemplateLength(shape,'back'):value(shape.dimensions.width)
   const measuredSide = ref.fromX
   const opposite = measuredSide === 'left' ? 'right' : 'left'
   const offsets = { left: value(shape.allowances.left), right: value(shape.allowances.right) }
@@ -20,8 +21,19 @@ export function sinkDimensions(shape: Shape, ref: Reference, unit: Unit) {
     return { mm: a.mm === null || b === null ? null : a.mm + sign * b,
       expression: a.expression + (sign === 1 ? ' + ' : ' − ') + fmt(b) }
   }
-  const cabWidth = cabinet ? width : null
-  const finishedWidth = cabinet ? combine(combine(term(width), 1, offsets.left), 1, offsets.right) : term(width)
+  // Angled sides use the same axis-envelope datum as referenceGeometry, at the selected basis.
+  // A tilted side's normal overhang is not its horizontal datum shift.
+  const angled = needsQuadRelationships(shape)
+  const solved = angled ? geometry ?? calculate(shape) : null
+  const baseBox = solved?.base ? bounds(solved.base) : null
+  const topBox = solved?.top ? bounds(solved.top) : null
+  if (angled) {
+    offsets.left = baseBox && topBox ? baseBox.x - topBox.x : null
+    offsets.right = baseBox && topBox ? topBox.x + topBox.width - baseBox.x - baseBox.width : null
+  }
+  const cabWidth = cabinet ? (angled ? baseBox?.width ?? null : width) : null
+  const finishedWidth = angled ? term(topBox?.width ?? null)
+    : cabinet ? combine(combine(term(width), 1, offsets.left), 1, offsets.right) : term(width)
   const fromCabinet = ref.basis === 'cabinet'
   const distances = (side: Side) => {
     const measured = side === measuredSide
