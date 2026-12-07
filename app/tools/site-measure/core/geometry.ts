@@ -8,7 +8,7 @@ export type Segment = { a: Point; b: Point }
 export type Bounds = { x: number; y: number; width: number; height: number }
 export type Geometry = {
   base: Point[] | null; top: Point[] | null; errors: string[]; warnings: string[]
-  quadrilateral?: Pick<ReturnType<typeof solveQuadrilateral>, 'status' | 'message'>
+  quadrilateral?: Pick<ReturnType<typeof solveQuadrilateral>, 'status' | 'message' | 'relations'>
 }
 export const EPS = 1e-7
 export function bounds(points: Point[]): Bounds {
@@ -73,7 +73,7 @@ function solve(shape: Shape): Geometry {
   let quadrilateral: Geometry['quadrilateral']
   if (shape.template === 'rectangle') {
     const result = solveQuadrilateral(shape)
-    quadrilateral = {status:result.status, message:result.message}
+    quadrilateral = {status:result.status, message:result.message, relations:result.relations}
     if (!result.points) return {base:null,top:null,errors:[result.message],warnings,quadrilateral}
     base = result.points
     for (const edge of quadEdges) {
@@ -113,7 +113,8 @@ export function calculate(shape: Shape): Geometry {
   if (geometry.top) {
     const alternateShape = {...shape, basis:shape.basis === 'cabinet' ? 'finished' as const : 'cabinet' as const, dimensions:shape.alternateDimensions}
     const alternateHasReadings = shape.template === 'rectangle'
-      ? quadEdges.some(edge=>quadReading(alternateShape,edge)?.input.trim())
+      ? quadEdges.some(edge=>quadReading(alternateShape,edge)?.input.trim()) ||
+        !!alternateShape.quadrilateral?.[alternateShape.basis]?.projections
       : requiredParams(shape).every(key=>value(shape.alternateDimensions[key])!==null)
     const alternate = alternateHasReadings ? solve(alternateShape) : null
     const top = geometry.top
@@ -127,7 +128,7 @@ export function calculate(shape: Shape): Geometry {
     if (disagrees || alternate?.quadrilateral?.status === 'conflict') {
       const message = 'Cabinet + overhang conflicts with the direct finished measurements. Check both input sets before exporting an outline.'
       geometry.errors.push(message)
-      if (geometry.quadrilateral) geometry.quadrilateral = {status:'conflict', message}
+      if (geometry.quadrilateral) geometry.quadrilateral = {...geometry.quadrilateral,status:'conflict',message}
       geometry.top = null
     }
   }
@@ -186,6 +187,21 @@ export function referenceGeometry(ref: Reference, shape: Shape, geometry: Geomet
   return { lines, point, warnings }
 }
 export type ReportRow = { label: string; text: string }
+export function projectionRows(shape: Shape, unit: Unit, display = formatLength): ReportRow[] {
+  const projections=shape.quadrilateral?.[shape.basis]?.projections
+  if(!projections)return []
+  const rows:ReportRow[]=[]
+  const datum=projections.datum==='front'?'Front':'Back'
+  for(const side of ['left','right'] as const){
+    const p=projections[side],label=side==='left'?'Left':'Right'
+    if(p?.offset?.input.trim()){
+      const offset=value(p.offset)
+      rows.push({label:label+' endpoint offset from '+datum,text:display(offset,unit)+(offset&&offset>0?' '+p.direction:'')})
+    }
+    if(p?.depth?.input.trim())rows.push({label:label+' perpendicular depth from '+datum,text:display(value(p.depth),unit)})
+  }
+  return rows
+}
 export function measurementRows(shape: Shape, unit: Unit, geometry = calculate(shape), display = formatLength): ReportRow[] {
   const rows: ReportRow[] = []
   if (shape.template === 'rectangle') {
@@ -202,7 +218,8 @@ export function measurementRows(shape: Shape, unit: Unit, geometry = calculate(s
       if (retained?.input.trim()) rows.push({label:'Retained alternate '+edgeLabels[edge],text:display(value(retained),unit)+' · '+originLabels[retained.origin]})
     }
     if (geometry.quadrilateral) rows.push({label:'Geometry',text:geometry.quadrilateral.message})
-    if (shape.quadrilateral?.anchor) rows.push({label:'Reference edge',text:edgeLabels[shape.quadrilateral.anchor]})
+    rows.push({label:'Reference edge',text:edgeLabels[shape.quadrilateral?.anchor??'front']})
+    rows.push(...projectionRows(shape,unit,display))
   } else {
     for (const key of requiredParams(shape)) {
       const q = shape.dimensions[key], alternate = shape.alternateDimensions[key]

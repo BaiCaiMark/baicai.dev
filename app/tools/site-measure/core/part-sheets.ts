@@ -1,5 +1,5 @@
 import type { jsPDF } from 'jspdf'
-import { area, referenceGeometry, type Point } from './geometry'
+import { area, projectionRows, referenceGeometry, type Point } from './geometry'
 import { edgeOrder, isQuadEdge, treatmentOf, value, type Project } from './model'
 import type { projectCanvasItems } from './project-canvas'
 import { canvasReading, finishedFormula } from './worksheet'
@@ -19,6 +19,7 @@ export function drawPartSheets(pdf: jsPDF, project: Project, part: Part) {
     (custom || !!shape.quadrilateral?.[shape.basis]?.front?.input.trim() || !!shape.quadrilateral?.[shape.basis]?.left?.input.trim())
   const sinks = shape.references.filter(r => r.kind === 'sink')
   const unit = project.unit
+  const offsets = projectionRows(shape,unit)
   const length = (n: number | null) => n === null ? '?' : formatLength(n, unit)
   const orientation = part.height > part.width * 1.2 ? 'portrait' : 'landscape'
   const title = part.areaName + ' / ' + shape.name
@@ -43,8 +44,12 @@ export function drawPartSheets(pdf: jsPDF, project: Project, part: Part) {
     pdf.setFontSize(9)
     const noteLines=pdf.splitTextToSize(notes.join(' · '),w-24) as string[]
     if(notes.length && noteLines.length<=2)pdf.text(noteLines,12,part.guide&&geometry.quadrilateral?40:35)
+    if(offsets.length){
+      pdf.setFontSize(8)
+      for(const [i,row] of offsets.entries())pdf.text(row.label+' · '+row.text,12,47+i*4)
+    }
     const group = sinks.slice(start,start+3)
-    const top = 48, bottom = h-26-group.length*17
+    const top = 48+offsets.length*4, bottom = h-26-group.length*17
     const scale = Math.min((w-82)/Math.max(part.width,1), (bottom-top)/Math.max(part.height,1))
     const paper = (p: Point) => ({x:(w-part.width*scale)/2+p.x*scale,y:top+(bottom-top-part.height*scale)/2+p.y*scale})
     const template = (p: Point) => paper(part.local(p))

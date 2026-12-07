@@ -3,25 +3,27 @@ import { useCallback, useLayoutEffect, useMemo, useRef, useState, type PointerEv
 import { referenceGeometry, area as polygonArea, type Bounds, type Point } from '../core/geometry'
 import { sinkPin } from './sink-pin'
 import { MeasurementKeypad } from './MeasurementKeypad'
+import { CanvasGeometryMarkers } from './CanvasGeometryMarkers'
+import type { GeometryTarget } from './CanvasGeometryEditor'
 import { sinkChainPoints, sinkDimensions, sinkDimensionText } from '../core/sink-dimensions'
 import { placeDimensionLabels } from './dimension-label'
 import { canvasNoteLines, noteCardHeight, NOTE_WIDTH } from '../core/canvas-notes'
 import { wallPath, WALL_MAX_POINTS } from '../core/wall-sketch'
-import { edgeOrder, quadEdges, treatmentOf, value, type Area, type Edge, type CanvasNote, type WallSketch } from '../core/model'
+import { edgeOrder, treatmentOf, value, type Area, type Edge, type CanvasNote, type WallSketch } from '../core/model'
 import { projectCanvasItems } from '../core/project-canvas'
 import { canvasReading, edgeNames, edgeLength } from '../core/worksheet'
 import { nearestEdge, type ScreenEdge } from './touch'
 import { formatLength, type Unit } from '../core/units'
 
 export type EdgeSelection = { partId: string; edge: Edge }
-type Props = { allowanceHighlight?:Edge|null; area: Area; areas: Area[]; wallSketches: WallSketch[]; wallDraft: Point[] | null; wallEditor?: ReactNode; onWallStroke:(points:Point[])=>void; onSelectWall:(id:string)=>void; selectedWallId?:string|null; canvasNotes: CanvasNote[]; notePlacement?: boolean; selectedCanvasNoteId?: string | null; noteEditor?: ReactNode; onPickNoteTarget: (point: Point) => void; onCancelNotePlacement: () => void; onSelectCanvasNote: (id: string) => void; onMoveCanvasNote: (id: string, point: Point) => void; fitRequest?: number; roomFocus?: {id:string} | null; selected: string | null; selectedEdge: EdgeSelection | null; selectedReference?: string | null; editor?: ReactNode; nameEditor?: ReactNode; paintToolbar?: ReactNode; paintTreatment?: string | null; directMode?: boolean; unit: Unit; snapEnabled?: boolean; orthoEnabled?: boolean; moving: string | null; toolbar: ReactNode; onSelect: (id: string) => void; onEdge: (selection: EdgeSelection) => void; onDimension?: (selection: EdgeSelection) => void; onRename?: (id:string) => void; onReference?: (partId: string, refId: string) => void; onPlace: (id: string, position: Point) => void }
+type Props = { allowanceHighlight?:Edge|null; area: Area; areas: Area[]; wallSketches: WallSketch[]; wallDraft: Point[] | null; wallEditor?: ReactNode; onWallStroke:(points:Point[])=>void; onSelectWall:(id:string)=>void; selectedWallId?:string|null; canvasNotes: CanvasNote[]; notePlacement?: boolean; selectedCanvasNoteId?: string | null; noteEditor?: ReactNode; onPickNoteTarget: (point: Point) => void; onCancelNotePlacement: () => void; onSelectCanvasNote: (id: string) => void; onMoveCanvasNote: (id: string, point: Point) => void; fitRequest?: number; roomFocus?: {id:string} | null; selected: string | null; selectedEdge: EdgeSelection | null; selectedReference?: string | null; selectedGeometry?: GeometryTarget | null; editor?: ReactNode; nameEditor?: ReactNode; paintToolbar?: ReactNode; paintTreatment?: string | null; directMode?: boolean; unit: Unit; snapEnabled?: boolean; orthoEnabled?: boolean; moving: string | null; toolbar: ReactNode; onSelect: (id: string) => void; onEdge: (selection: EdgeSelection) => void; onDimension?: (selection: EdgeSelection) => void; onGeometry?: (partId:string,target:GeometryTarget) => void; onRename?: (id:string) => void; onReference?: (partId: string, refId: string) => void; onPlace: (id: string, position: Point) => void }
 const path = (points: Point[]) => points.map((p,i)=>(i?'L':'M')+p.x+','+p.y).join(' ')+' Z'
-export default function MeasureCanvas({ allowanceHighlight, area, areas, wallSketches, wallDraft, wallEditor, onWallStroke, onSelectWall, selectedWallId=null, canvasNotes, notePlacement = false, selectedCanvasNoteId = null, noteEditor, onPickNoteTarget, onCancelNotePlacement, onSelectCanvasNote, onMoveCanvasNote, fitRequest=0, roomFocus, selected, selectedEdge, selectedReference, editor, nameEditor, paintToolbar, paintTreatment, directMode, unit, moving, toolbar, snapEnabled = true, orthoEnabled = false, onSelect, onEdge, onDimension, onRename, onReference, onPlace }: Props) {
+export default function MeasureCanvas({ allowanceHighlight, area, areas, wallSketches, wallDraft, wallEditor, onWallStroke, onSelectWall, selectedWallId=null, canvasNotes, notePlacement = false, selectedCanvasNoteId = null, noteEditor, onPickNoteTarget, onCancelNotePlacement, onSelectCanvasNote, onMoveCanvasNote, fitRequest=0, roomFocus, selected, selectedEdge, selectedReference, selectedGeometry, editor, nameEditor, paintToolbar, paintTreatment, directMode, unit, moving, toolbar, snapEnabled = true, orthoEnabled = false, onSelect, onEdge, onDimension, onGeometry, onRename, onReference, onPlace }: Props) {
   const svg = useRef<SVGSVGElement>(null), shell = useRef<HTMLDivElement>(null)
   const renamePanel = useRef<HTMLDivElement>(null)
   const pointers = useRef(new Map<number,Point>())
   const gesture = useRef<{center:Point;distance:number;box:Bounds;scale:number;anchor:Point} | null>(null)
-  const start = useRef<{x:number;y:number;wallId:string|null;noteId:string|null;notePosition:Point|null;partId:string|null;edge:Edge|null;dimension:boolean;nameTap:boolean;refId:string|null;position:Point|null;handle:boolean} | null>(null)
+  const start = useRef<{x:number;y:number;wallId:string|null;noteId:string|null;notePosition:Point|null;partId:string|null;edge:Edge|null;dimension:boolean;nameTap:boolean;geometry:GeometryTarget|null;refId:string|null;position:Point|null;handle:boolean} | null>(null)
   const moved = useRef(false)
   const wallStroke=useRef<{pointerId:number;points:Point[];lastScreen:Point}|null>(null)
   const [wallPreview,setWallPreview]=useState<Point[]>([])
@@ -35,11 +37,11 @@ export default function MeasureCanvas({ allowanceHighlight, area, areas, wallSke
   const lastBlankTap = useRef<{time:number;point:Point}|null>(null)
   const layout=useMemo(()=>projectCanvasItems(areas),[areas])
   useLayoutEffect(()=>{
-    if(!selectedEdge&&!selectedReference&&resumeAutoFit.current){
+    if(!selectedEdge&&!selectedReference&&!selectedGeometry&&resumeAutoFit.current){
       resumeAutoFit.current=false
       setManual(null)
     }
-  },[selectedEdge,selectedReference])
+  },[selectedEdge,selectedReference,selectedGeometry])
   const labels=useMemo(()=>placeDimensionLabels(layout,!!directMode,unit),[layout,directMode,unit])
   const fitted=useMemo(()=>{
     if(!layout.length&&!canvasNotes.length&&!wallSketches.length)return{x:0,y:0,width:1100,height:650}
@@ -212,10 +214,12 @@ export default function MeasureCanvas({ allowanceHighlight, area, areas, wallSke
       const refId=target.closest('[data-sink-ref]')?.getAttribute('data-sink-ref')??target.closest('[data-chain-ref]')?.getAttribute('data-chain-ref')??null
       let partId=noteId||wallId||notePlacement?null:(target.closest('[data-shape]')?.getAttribute('data-shape')??null)
       const dimension=!notePlacement&&!noteId&&!!directMode&&!!target.closest('[data-dimension]')
+      const geometry=(!notePlacement&&!noteId&&directMode?
+        target.closest('[data-quad-target]')?.getAttribute('data-quad-target'):null) as GeometryTarget|null
       const nameTap=!notePlacement&&!noteId&&!!directMode&&!!target.closest('[data-part-title]')
       let edge=target.closest('[data-dimension]')?.closest('[data-edge]')?.getAttribute('data-edge') as Edge|null
       if(!edge&&target.closest('.sm-direct-edge-name,.sm-direct-note-pin'))edge=target.closest('[data-edge]')?.getAttribute('data-edge') as Edge|null
-      if(!notePlacement&&!noteId&&!wallId&&!handle&&!dimension&&!edge&&!refId&&!nameTap){
+      if(!notePlacement&&!noteId&&!wallId&&!handle&&!dimension&&!edge&&!refId&&!nameTap&&!geometry){
         const candidates:ScreenEdge[]=[]
         // Resolve all nearby edges in screen space, independent of transparent stroke paint order.
         e.currentTarget.querySelectorAll<SVGLineElement>('.sm-edge-hit').forEach(line=>{
@@ -229,7 +233,7 @@ export default function MeasureCanvas({ allowanceHighlight, area, areas, wallSke
       }
       const item=layout.find(p=>p.shape.id===partId)
       if(partId)lastBlankTap.current=null
-      start.current={x:e.clientX,y:e.clientY,wallId,noteId,notePosition:note&&!!target.closest('.sm-canvas-note-card')?{x:note.x,y:note.y}:null,partId,edge,dimension,nameTap,refId,position:item?{x:item.x,y:item.y}:null,handle};moved.current=false
+      start.current={x:e.clientX,y:e.clientY,wallId,noteId,notePosition:note&&!!target.closest('.sm-canvas-note-card')?{x:note.x,y:note.y}:null,partId,edge,dimension,nameTap,geometry,refId,position:item?{x:item.x,y:item.y}:null,handle};moved.current=false
     }else{moved.current=true;start.current=null;lastBlankTap.current=null;liveDrag.current=null;setDrag(null);liveNoteDrag.current=null;setNoteDrag(null);wallStroke.current=null;setWallPreview([])}
     reset()
   }
@@ -258,7 +262,7 @@ export default function MeasureCanvas({ allowanceHighlight, area, areas, wallSke
       const next={id:start.current.noteId,position:{x:Math.max(-10000,Math.min(10000,start.current.notePosition.x+dx)),y:Math.max(-10000,Math.min(10000,start.current.notePosition.y+dy))}}
       liveNoteDrag.current=next;setNoteDrag(next);setManual(base.box);return
     }
-    if(pointers.current.size===1&&start.current?.partId&&!start.current.nameTap&&!(directMode&&start.current.edge)){
+    if(pointers.current.size===1&&start.current?.partId&&!start.current.nameTap&&!start.current.geometry&&!(directMode&&start.current.edge)){
       // A selected part can be dragged directly from its interior. Edge taps keep measurement priority.
       if(start.current.refId||(!start.current.handle&&moving!==start.current.partId&&selected!==start.current.partId)||!start.current.position)return
       let moveX=dx,moveY=dy
@@ -319,10 +323,11 @@ export default function MeasureCanvas({ allowanceHighlight, area, areas, wallSke
       else if(!moved.current&&start.current?.noteId){onSelectCanvasNote(start.current.noteId)}
       else if(!moved.current&&start.current?.wallId){onSelectWall(start.current.wallId)}
       else if(!moved.current&&start.current?.partId){
-        if(start.current.dimension||start.current.refId||(directMode&&start.current.edge))holdMeasurementView()
+        if(start.current.dimension||start.current.refId||start.current.geometry||(directMode&&start.current.edge))holdMeasurementView()
         else setManual(liveBox.current)
         if(start.current.handle||moving===start.current.partId){/* Move mode owns the whole selected Part, including edges. */}
         else if(start.current.nameTap)onRename?.(start.current.partId)
+        else if(start.current.geometry)onGeometry?.(start.current.partId,start.current.geometry)
         else if(start.current.refId)onReference?.(start.current.partId,start.current.refId)
         else if(start.current.edge&&start.current.dimension)onDimension?.({partId:start.current.partId,edge:start.current.edge})
         else if(start.current.edge)onEdge({partId:start.current.partId,edge:start.current.edge})
@@ -358,8 +363,6 @@ export default function MeasureCanvas({ allowanceHighlight, area, areas, wallSke
       </g>:null}
       {layout.map(item=>{
         const {shape,points,local,geometry:g}=item,position=drag?.id===shape.id?drag.position:{x:item.x,y:item.y}
-        const anchor = shape.template==='rectangle'?shape.quadrilateral?.anchor:undefined
-        const anchorPoint = anchor&&g.base ? local(g.base[quadEdges.indexOf(anchor)]) : null
         const sign=polygonArea(points)>0?1:-1
         return <g key={shape.id} data-shape={shape.id} data-geometry-status={g.quadrilateral?.status} data-room={item.areaId} transform={'translate('+position.x+' '+position.y+')'}>
           <g data-part-title={directMode?'true':undefined} role={directMode?'button':undefined} tabIndex={directMode?0:undefined}
@@ -369,10 +372,9 @@ export default function MeasureCanvas({ allowanceHighlight, area, areas, wallSke
               width={Math.max(44*screenScale,Math.min(36,shape.name.length)*9+14)} height={Math.max(26,44*screenScale)}/>:null}
             <text x="0" y={directMode?"-110":"-78"} className="sm-part-title">{shape.name.length>36?shape.name.slice(0,35)+'…':shape.name}</text>
           </g>
-          <text x="0" y={directMode?"-86":"-57"} className="sm-part-caption">{(areas.length>1?item.areaName+' · ':'')+(directMode?(g.top?'Finished':g.quadrilateral?.status==='conflict'?'Geometry conflict':'Finished · incomplete'):(item.guide?'Incomplete · template not to scale':shape.basis==='cabinet'?'Cabinet + overhangs':'Finished measurements'))}{!directMode&&(shape.notes||shape.fieldRecords.length)?' · notes / checks in Edit':''}</text>
+          <text x="0" y={directMode?"-86":"-57"} className="sm-part-caption">{(areas.length>1?item.areaName+' · ':'')+(directMode?(g.top?'Finished':g.quadrilateral?.status==='conflict'?'Geometry conflict':g.quadrilateral?.status==='incomplete'?'Provisional geometry':'Finished · incomplete'):(item.guide?'Incomplete · template not to scale':shape.basis==='cabinet'?'Cabinet + overhangs':'Finished measurements'))}{!directMode&&(shape.notes||shape.fieldRecords.length)?' · notes / checks in Edit':''}</text>
           <path className={item.guide?'sm-template-guide':'sm-top'} data-selected={selected===shape.id} d={path(points)} role="button" tabIndex={0} aria-label={'Part '+shape.name} onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();onSelect(shape.id)}}}/>
           {shape.basis==='cabinet'&&g.base?<path className="sm-cabinet" d={path(g.base.map(local))}/>:null}
-          {anchorPoint?<circle className="sm-geometry-anchor" data-reference-edge={anchor} cx={anchorPoint.x} cy={anchorPoint.y} r="5"><title>Reference edge: {anchor}</title></circle>:null}
           {item.guide&&!directMode?<text x={item.width/2} y={item.height/2} className="sm-guide-watermark" textAnchor="middle">MEASURE EDGES</text>:null}
           {edgeOrder(shape).map((edge,i)=>{
             const a=points[i],b=points[(i+1)%points.length],dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy),nx=sign*dy/len,ny=-sign*dx/len
@@ -407,6 +409,9 @@ export default function MeasureCanvas({ allowanceHighlight, area, areas, wallSke
               </g>
             </g>
           })}
+          {directMode&&selected===shape.id&&shape.template==='rectangle'&&!paintToolbar&&!notePlacement&&wallDraft===null?
+            <CanvasGeometryMarkers shape={shape} geometry={g} points={points} local={local} scale={screenScale} unit={unit}
+              onSelect={target=>{holdMeasurementView();onGeometry?.(shape.id,target)}}/>:null}
           {g.top?shape.references.map(ref=>{
             const rg=referenceGeometry(ref,shape,g)
             return <g key={ref.id} className="sm-reference">

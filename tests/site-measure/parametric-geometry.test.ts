@@ -3,9 +3,9 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import DxfParser from 'dxf-parser'
 import type { jsPDF } from 'jspdf'
-import { newProject, newShape, newReference, parseBackup, quadEdges, quantity, setBasis, setEdgeOpen, setQuadReading, setQuadRelationship, type Shape } from '../../app/tools/site-measure/core/model'
+import { editSideProjection, newProject, newShape, newReference, parseBackup, quadEdges, quantity, setBasis, setEdgeOpen, setQuadReading, setQuadRelationship, type Shape } from '../../app/tools/site-measure/core/model'
 import { bounds, calculate, exportSnapshot, referenceGeometry, type Point } from '../../app/tools/site-measure/core/geometry'
-import { quadLength } from '../../app/tools/site-measure/core/quadrilateral'
+import { quadLength, sideProjection } from '../../app/tools/site-measure/core/quadrilateral'
 import { canvasReading, finishedEdgeReading, finishedFormula, WORKSHEET_SCALE } from '../../app/tools/site-measure/core/worksheet'
 import { sinkDimensions } from '../../app/tools/site-measure/core/sink-dimensions'
 import { projectCanvasItems } from '../../app/tools/site-measure/core/project-canvas'
@@ -34,6 +34,99 @@ function projectWith(shape:Shape) {
   project.areas[0].shapes=[shape]
   return project
 }
+
+test('two readings define an ordinary 30 by 25 1/2 rectangle with an implicit Front datum',()=>{
+  const shape=newShape('rectangle','in')
+  setQuadReading(shape,'front',quantity('30'))
+  setQuadReading(shape,'right',quantity('25 1/2'))
+  const g=calculate(shape)
+  assert.equal(g.quadrilateral?.status,'template')
+  assert.equal(g.quadrilateral?.relations?.datum,'front')
+  assert.deepEqual(g.quadrilateral?.relations?.parallel,{backFront:'template',leftRight:'template'})
+  assert.equal(shape.quadrilateral?.parallel,undefined)
+  assert.equal(shape.quadrilateral?.square,undefined)
+  close(quadLength(g.base!,'back'),30*inch)
+  close(quadLength(g.base!,'left'),25.5*inch)
+})
+
+test('independent unequal sides keep Front square and show the finished depths before the run is known',()=>{
+  const shape=newShape('rectangle','in')
+  for(const edge of quadEdges)shape.allowances[edge]=quantity('0','in','allowance')
+  shape.allowances.front=quantity('1 1/2','in','allowance')
+  setQuadReading(shape,'left',quantity('20 3/4'))
+  setQuadReading(shape,'right',quantity('21'))
+  assert.equal(calculate(shape).quadrilateral?.status,'incomplete')
+  assert.equal(calculate(shape).top,null)
+  close(finishedEdgeReading(shape,'left')!,22.25*inch)
+  close(finishedEdgeReading(shape,'right')!,22.5*inch)
+  shape.allowances.left=quantity('1/8','in','allowance')
+  assert.equal(finishedEdgeReading(shape,'left'),null)
+  close(finishedEdgeReading(shape,'right')!,22.5*inch)
+  shape.allowances.left=quantity('0','in','allowance')
+  setQuadReading(shape,'front',quantity('30'))
+  const g=calculate(shape),[a,b,c,d]=g.base!
+  close(a.x,d.x);close(b.x,c.x);close(c.y,d.y);close(a.y-b.y,.25*inch)
+  assert.deepEqual(g.quadrilateral?.relations?.parallel,{leftRight:'template'})
+  assert.deepEqual(g.quadrilateral?.relations?.square,{frontLeft:'template',frontRight:'template'})
+  close(finishedEdgeReading(shape,'left')!,22.25*inch)
+  close(finishedEdgeReading(shape,'right')!,22.5*inch)
+})
+
+test('a fixed right corner resolves unequal Front and Back while keeping compatible implicit parallelism',()=>{
+  const shape=vanity()
+  assert.equal(calculate(shape).base,null)
+  rightSquare(shape)
+  const g=calculate(shape)
+  close(sideProjection(g.base!,'front','right').offset,0)
+  close(sideProjection(g.base!,'front','left').offset,.25*inch)
+  assert.deepEqual(g.quadrilateral?.relations?.parallel,{backFront:'template'})
+  assert.equal(g.quadrilateral?.relations?.square.frontRight,'explicit')
+  assert.equal(shape.quadrilateral?.parallel,undefined)
+})
+
+test('signed offsets handle inward, outward and same-direction sides on either recorded datum',()=>{
+  for(const datum of ['front','back'] as const){
+    for(const [left,right] of [['right','left'],['left','right'],['right','right'],['left','left']] as const){
+      const shape=newShape('rectangle','in')
+      if(datum==='back')shape.quadrilateral={anchor:'back'}
+      setQuadReading(shape,datum,quantity('30'))
+      for(const side of ['left','right'] as const){
+        setQuadReading(shape,side,quantity('21'))
+        editSideProjection(shape,side,p=>{p.direction=side==='left'?left:right;p.offset=quantity('1/4')})
+      }
+      const g=calculate(shape)
+      assert.equal(g.quadrilateral?.status,'constrained')
+      for(const [side,direction] of [['left',left],['right',right]] as const){
+        const projection=sideProjection(g.base!,datum,side)
+        close(projection.offset,(direction==='left'?-.25:.25)*inch)
+        close(projection.depth,Math.sqrt(21**2-.25**2)*inch)
+        close(quadLength(g.base!,side),21*inch)
+        assert.equal(g.quadrilateral?.relations?.square[datum==='front'?(side==='left'?'frontLeft':'frontRight'):(side==='left'?'backLeft':'backRight')],undefined)
+      }
+      const saved=parseBackup(JSON.stringify(projectWith(shape))).areas[0].shapes[0]
+      assert.deepEqual(saved.quadrilateral,shape.quadrilateral)
+      saved.quadrilateral!.anchor=datum==='front'?'back':'front'
+      assert.equal(saved.quadrilateral?.cabinet?.projections?.datum,datum)
+      close(sideProjection(calculate(saved).base!,datum,'right').offset,(right==='left'?-.25:.25)*inch)
+    }
+  }
+})
+
+test('perpendicular depth stays separate from actual edge length and zero deviation supplies a square',()=>{
+  const shape=newShape('rectangle','in')
+  setQuadReading(shape,'front',quantity('30'))
+  editSideProjection(shape,'left',p=>{p.offset=quantity('1/4');p.depth=quantity('20 3/4')})
+  editSideProjection(shape,'right',p=>{p.offset=quantity('0');p.depth=quantity('21')})
+  const g=calculate(shape)
+  close(quadLength(g.base!,'left'),Math.hypot(20.75,.25)*inch)
+  close(quadLength(g.base!,'right'),21*inch)
+  assert.equal(g.quadrilateral?.relations?.square.frontRight,'derived')
+  assert.equal(Object.hasOwn(shape.quadrilateral?.cabinet??{},'left'),false)
+  setQuadReading(shape,'left',quantity('20 3/4'))
+  assert.equal(calculate(shape).quadrilateral?.status,'conflict')
+  assert.equal(shape.quadrilateral?.cabinet?.left?.input,'20 3/4')
+  assert.equal(shape.quadrilateral?.cabinet?.projections?.left?.depth?.input,'20 3/4')
+})
 
 test('independent Front and Right retain Back and produce an angled left side only when located',()=>{
   const shape=vanity()

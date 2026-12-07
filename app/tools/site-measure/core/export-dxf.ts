@@ -36,7 +36,7 @@ export function createDxf(snapshot: Snapshot): { text: string; included: string[
     if (shape.basis === 'cabinet' && geometry.base) poly(geometry.base, 'SM_CABINET')
     note(label, 0, rowY + 55)
     note(geometry.quadrilateral?.status==='constrained'
-      ? 'Measured and constrained / '+shape.basis+' / datum '+(shape.quadrilateral?.anchor??'back')
+      ? 'Measured and constrained / '+shape.basis+' / datum '+(shape.quadrilateral?.anchor??'front')
       : '90-degree template / ' + (shape.angleStatus === 'confirmed' ? 'adopted' : 'VERIFY ANGLE') + ' / ' + shape.basis, 0, rowY + 40)
     edgeOrder(shape).forEach((edge, i) => {
       const a = geometry.top![i], b = geometry.top![(i + 1) % geometry.top!.length], wa = world(a), wb = world(b)

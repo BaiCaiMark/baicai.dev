@@ -233,17 +233,27 @@ html[data-theme="dark"] .sm-studio{--sm-danger:#ffb7ae}
 }
 .sm-canvas-rename input{min-width:0;flex:1;font-size:16px}
 .sm-canvas-rename button{flex:none}
-.sm-geometry-anchor{fill:var(--sm-paper);stroke:#744609;stroke-width:2;pointer-events:none;vector-effect:non-scaling-stroke}
-.sm-quad-relationships{margin-top:6px;border-top:1px solid var(--sm-line);padding-top:5px}
-.sm-studio .sm-quad-relationships summary{
-  display:flex;align-items:center;justify-content:space-between;gap:5px;min-height:44px;
-  padding:4px 8px;font-size:12px
-}
-.sm-quad-relationships summary span{font-size:11px;color:var(--sm-muted);text-align:right}
-.sm-quad-relationships p{margin:5px 2px;color:var(--sm-muted)}
-.sm-quad-relationships p[data-geometry-status="conflict"]{color:var(--sm-danger)}
-.sm-quad-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
-.sm-studio .sm-quad-actions button{padding:5px;min-height:44px;font-size:11px}
+.sm-quad-marker{cursor:pointer;outline:none}
+.sm-quad-marker path,.sm-quad-marker circle:not(.sm-quad-hit){fill:none;stroke:var(--sm-green);stroke-width:1.4;pointer-events:none}
+.sm-quad-marker text{font-size:11px;font-weight:700;fill:var(--sm-green);paint-order:stroke;stroke:var(--sm-paper);stroke-width:3;pointer-events:none}
+.sm-quad-marker[data-relation-source="template"]{opacity:.62}
+.sm-quad-marker[data-relation-source="explicit"] path{stroke:#2f6988}
+.sm-quad-marker[data-relation-source="explicit"] text{fill:#2f6988}
+.sm-quad-marker:focus-visible .sm-quad-hit{stroke:var(--sm-green);stroke-width:1.5}
+.sm-quad-marker .sm-quad-hit{fill:transparent}
+.sm-quad-offset line{stroke:#326986;stroke-dasharray:3 2;vector-effect:non-scaling-stroke;pointer-events:none}
+.sm-quad-reading-state,.sm-geometry-feedback,.sm-offset-readings p{font-size:11px;color:var(--sm-muted);margin:5px 0 0}
+.sm-geometry-feedback[data-status="conflict"]{color:var(--sm-danger)}
+.sm-edge-relations{margin-top:7px}
+.sm-studio .sm-edge-relations summary{width:fit-content;font-size:12px;padding:7px}
+.sm-relation-choice{padding:4px 0 7px}
+.sm-relation-choice>div:first-child{display:flex;justify-content:space-between;gap:6px;align-items:baseline;margin-bottom:4px}
+.sm-relation-choice span{color:var(--sm-muted);font-size:11px}
+.sm-quad-actions,.sm-offset-direction{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+.sm-studio .sm-quad-actions button,.sm-studio .sm-offset-direction button,.sm-studio .sm-quad-datum-control{padding:5px;min-height:44px;font-size:12px}
+.sm-offset-readings{margin-top:6px}
+.sm-offset-field{display:grid;grid-template-columns:minmax(92px,1fr) minmax(0,1fr);gap:6px;align-items:center;margin:4px 0;font-size:11px;font-weight:650}
+.sm-studio .sm-offset-field input{min-width:0;padding:5px;font-size:17px;font-variant-numeric:tabular-nums}
 .sm-edge-formula{fill:var(--sm-muted);font-size:11px;font-weight:600;pointer-events:none;font-variant-numeric:tabular-nums}
 .sm-part-toolbar .sm-part-rename{background:transparent;border:1px dashed var(--sm-line);font-size:12px;max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left}
 .sm-part-toolbar .sm-part-rename span{color:var(--sm-muted);font-size:13px}

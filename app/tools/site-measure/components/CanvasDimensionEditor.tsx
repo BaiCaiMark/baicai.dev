@@ -1,11 +1,10 @@
 'use client'
 import { MeasurementInput } from './MeasurementKeypad'
-import { QuadRelationships } from './QuadRelationships'
 import { calculate } from '../core/geometry'
 import { needsQuadRelationships } from '../core/quadrilateral'
 import { edgeControl, edgeNames, finishedEdgeReading, displayedDimensionTerms, derivedQuadReading } from '../core/worksheet'
 import { numeric, formatLength } from '../core/units'
-import { isQuadEdge, quadReading, quantity, setEdgeOpen, setQuadReading, value, type Edge, type Param, type Project, type Quantity, type Shape } from '../core/model'
+import { isQuadEdge, originLabels, quadReading, quantity, setEdgeOpen, setQuadReading, value, type Edge, type Param, type Project, type Quantity, type Shape } from '../core/model'
 
 type Props = {
   project: Project; shape: Shape; edge: Edge
@@ -77,6 +76,10 @@ export default function CanvasDimensionEditor({project,shape,edge,onChange,onEnd
       :terms?.parameter && shape.basis==='finished' ?
         <div className="sm-dimension-finished"><label>Finished</label>{field(terms.parameter)}</div>
       :<p className="sm-direct-derived">Calculated: {current===null?'?':formatLength(current,unit)}. Edit a controlling dimension instead.</p>}
-    {quad?<QuadRelationships shape={shape} edge={quad} geometry={geometry} derived={derived} unit={unit} onChange={onChange} onEnd={onEnd}/>:null}
+    {quad?<p className="sm-quad-reading-state">
+      {quadReading(shape,quad)?.input.trim()?originLabels[quadReading(shape,quad)!.origin]:derived!==null?'Derived '+formatLength(derived,unit):'Unmeasured'}
+      {geometry.quadrilateral?.status==='conflict'?' · '+geometry.quadrilateral.message:
+        geometry.quadrilateral?.status==='incomplete'?' · Provisional':null}
+    </p>:null}
   </section>
 }

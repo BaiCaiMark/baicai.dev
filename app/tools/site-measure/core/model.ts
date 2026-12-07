@@ -20,7 +20,21 @@ export type Edge = QuadEdge | 'innerX' | 'innerY'
 export function isQuadEdge(edge: Edge): edge is QuadEdge { return edge !== 'innerX' && edge !== 'innerY' }
 export const quadCorners = ['backLeft', 'backRight', 'frontRight', 'frontLeft'] as const
 export const parallelPairs = ['backFront', 'leftRight'] as const
-const otherReadings = z.object({front: quantitySchema.optional(), left: quantitySchema.optional()}).strict()
+export const quadSides = ['left','right'] as const
+export type QuadSide = typeof quadSides[number]
+export type QuadCorner = typeof quadCorners[number]
+export type QuadDatum = 'front' | 'back'
+const projectionReading = z.object({
+  direction: z.enum(quadSides), offset: quantitySchema.optional(), depth: quantitySchema.optional(),
+}).strict()
+const projectionsSchema = z.object({
+  datum:z.enum(['front','back']), left:projectionReading.optional(), right:projectionReading.optional(),
+}).strict()
+export type SideProjection = z.infer<typeof projectionReading>
+export type QuadProjections = z.infer<typeof projectionsSchema>
+const otherReadings = z.object({
+  front: quantitySchema.optional(), left: quantitySchema.optional(), projections: projectionsSchema.optional(),
+}).strict()
 const quadrilateralSchema = z.object({
   cabinet: otherReadings.optional(),
   finished: otherReadings.optional(),
@@ -134,8 +148,22 @@ export function setQuadReading(shape: Shape, edge: QuadEdge, reading: Quantity):
     readings[edge] = reading
   }
 }
+export function quadOffsetDatum(shape:Shape):QuadDatum {
+  return shape.quadrilateral?.[shape.basis]?.projections?.datum ??
+    (shape.quadrilateral?.anchor==='back'?'back':'front')
+}
+export function editSideProjection(shape:Shape,side:QuadSide,edit:(reading:SideProjection)=>void) {
+  const datum=quadOffsetDatum(shape)
+  shape.quadrilateral??={}
+  const basis=shape.quadrilateral[shape.basis]??={}
+  const projections=basis.projections??={datum}
+  const reading=projections[side]??={direction:side}
+  edit(reading)
+  if(!reading.offset?.input.trim()&&!reading.depth?.input.trim()) delete projections[side]
+  if(!projections.left&&!projections.right) delete basis.projections
+}
 export type QuadRelationship = {kind:'parallel'; key:typeof parallelPairs[number]} | {kind:'square'; key:typeof quadCorners[number]}
-export function setQuadRelationship(shape: Shape, relationship: QuadRelationship, enabled: boolean): void {
+export function setQuadRelationship(shape: Shape, relationship: QuadRelationship, enabled: boolean | undefined): void {
   shape.quadrilateral ??= {}
   if (relationship.kind === 'parallel') {
     shape.quadrilateral.parallel ??= {}

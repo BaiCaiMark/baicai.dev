@@ -1,9 +1,10 @@
 'use client'
 import { useState } from 'react'
+import { EdgeGeometryActions } from './CanvasGeometryEditor'
 import { MeasurementInput } from './MeasurementKeypad'
 import { edgeLength } from '../core/worksheet'
 import { formatLength, numeric, parseLength } from '../core/units'
-import { quantity, setEdgeOpen, markTreatment, treatmentOf, uid, value, type Edge, type Project, type Reference, type Shape, type Treatment, type Quantity } from '../core/model'
+import { isQuadEdge, quantity, setEdgeOpen, markTreatment, treatmentOf, uid, value, type Edge, type Project, type Reference, type Shape, type Treatment, type Quantity } from '../core/model'
 
 const names:Record<Edge,string>={back:'Back',right:'Right',front:'Front',left:'Left',innerX:'Inside horizontal',innerY:'Inside vertical'}
 const treatments:{id:Treatment;label:string}[]=[{id:'no-polish',label:'No Polish'},{id:'polish',label:'Polish'},{id:'miter',label:'Miter'}]
@@ -47,6 +48,8 @@ export function DirectEdgeEditor({project,shape,edge,onChange,onEnd,onClose,onAd
       <div className="sm-direct-chips" aria-label={name+' treatment'}>{treatments.map(t=><button key={t.id} data-treatment={t.id} type="button" aria-pressed={treatment===t.id} onClick={()=>editTreatment(t.id)}>{t.label}</button>)}</div>
     </div>
     {treatment==='miter'?<small className="sm-direct-warning">Miter is recorded without automatic slab-thickness compensation.</small>:null}
+    {shape.template==='rectangle'&&isQuadEdge(edge)?
+      <EdgeGeometryActions shape={shape} edge={edge} onChange={onChange} onEnd={onEnd}/>:null}
     <div className="sm-direct-note-actions"><button onClick={addNote}>{note?'✎ Edit Note':'＋ Note'}</button><button onClick={onAdvanced}>Advanced</button></div>
     {showNote&&currentNote?.kind==='note'?<textarea aria-label={'Note on '+name} autoFocus value={currentNote.text} maxLength={4000} placeholder="e.g. wall out 1/4 inch" onChange={e=>onChange(s=>{const r=s.fieldRecords.find(x=>x.id===currentNote.id);if(r?.kind==='note')r.text=e.target.value},currentNote.id+'note')} onBlur={onEnd}/>:null}
     <div className="sm-direct-bottom"><button onClick={()=>{onEnd();onClose()}}>Done</button></div>

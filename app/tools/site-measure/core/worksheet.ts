@@ -56,7 +56,21 @@ export function finishedEdgeReading(shape: Shape, edge: Edge, geometry=calculate
   }
   if (shape.template==='rectangle' && isQuadEdge(edge)) {
     if (shape.basis==='finished') return needsQuadRelationships(shape) || geometry.quadrilateral?.status==='conflict' ? null : rectangleTemplateLength(shape,edge)
-    if (needsQuadRelationships(shape) || geometry.quadrilateral?.status==='conflict') return null
+    if (geometry.quadrilateral?.status==='conflict') return null
+    if (needsQuadRelationships(shape)) {
+      const settings=shape.quadrilateral
+      const left=measuredQuadLength(shape,'left'),right=measuredQuadLength(shape,'right')
+      const offset=value(shape.allowances.front)
+      // The unshifted side meets the original Back at its measured endpoint.
+      // A side or Back overhang would need the still-unknown Back slope.
+      const angledBack=(settings?.anchor??'front')==='front'&&settings?.parallel?.backFront!==true&&
+        settings?.square?.frontLeft!==false&&settings?.square?.frontRight!==false&&
+        !settings?.square?.backLeft&&!settings?.square?.backRight&&!settings?.[shape.basis]?.projections&&
+        measuredQuadLength(shape,'front')===null&&measuredQuadLength(shape,'back')===null&&
+        left!==null&&right!==null&&Math.abs(left-right)>1e-7&&value(shape.allowances.back)===0
+      return angledBack&&offset!==null&&(edge==='left'||edge==='right')&&value(shape.allowances[edge])===0?
+        (edge==='left'?left:right)+offset:null
+    }
     const terms=dimensionTerms(shape,edge)!
     const n=rectangleTemplateLength(shape,edge), a=value(shape.allowances[terms.start]), b=value(shape.allowances[terms.end])
     return n===null||a===null||b===null?null:n+a+b
