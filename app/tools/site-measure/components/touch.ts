@@ -13,10 +13,3 @@ export function nearestEdge(point: Point, edges: ScreenEdge[], radius = 22): Scr
   }
   return nearest
 }
-/** Insert a fraction token at the selection; never concatenate 25 and 1/2 to 251/2. */
-export function insertFraction(input: string, start: number, end: number, fraction: string) {
-  const before=input.slice(0,start),after=input.slice(end)
-  const token=(before&&!/[\s+\/]$/.test(before)?' ':'')+fraction+(after&&!/^[\s+\/]/.test(after)?' ':'')
-  return {text:before+token+after,caret:before.length+token.length}
-}
-

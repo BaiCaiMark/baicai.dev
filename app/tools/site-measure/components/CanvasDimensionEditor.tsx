@@ -45,7 +45,7 @@ export default function CanvasDimensionEditor({project,shape,edge,onChange,onEnd
     <header><div><strong>{control.label}</strong><span>{shape.name} · {unit==='in'?'inch':'mm'}</span></div>
       <button aria-label="Close dimension editor" onClick={finish}>×</button></header>
     {terms?.parameter && shape.basis==='cabinet' ?
-      <>
+      <div data-measurement-readings>
         <div className="sm-dimension-formula">
           {allowanceField(terms.start,sideLabel[terms.start])}
           <span className="sm-dimension-operator">＋</span>
@@ -58,7 +58,7 @@ export default function CanvasDimensionEditor({project,shape,edge,onChange,onEnd
         <div className="sm-dimension-result"><span>Finished</span>
           <strong>{current===null?'?':formatLength(current,unit)}</strong>
         </div>
-      </>
+      </div>
       :terms?.parameter && shape.basis==='finished' ?
         <div className="sm-dimension-finished"><label>Finished</label>{field(terms.parameter)}</div>
       :<p className="sm-direct-derived">Calculated: {current===null?'?':formatLength(current,unit)}. Edit a controlling dimension instead.</p>}

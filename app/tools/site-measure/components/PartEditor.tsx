@@ -1,7 +1,7 @@
 'use client'
 import { useState } from 'react'
 import QuantityField from './QuantityField'
-import { applyDefault, edgeOrder, newReference, quantity, requiredParams, setBasis, uid, value, type Edge, type FieldRecord, type Project, type Quantity, type Shape } from '../core/model'
+import { edgeOrder, newReference, quantity, requiredParams, setBasis, uid, value, type Edge, type FieldRecord, type Project, type Quantity, type Shape } from '../core/model'
 import { calculate, measurementRows } from '../core/geometry'
 import { edgeControl, finishedEdgeReading, edgeNames, fieldMeasurementText, partSize } from '../core/worksheet'
 import { formatLength } from '../core/units'
@@ -29,12 +29,11 @@ export default function PartEditor({ project, shape, edge, onChange, onEnd, onCl
         {shape.basis==='cabinet'&&!shape.wallAllowances?.[edge]?<section className="sm-selected-allowance" aria-label="Selected edge overhang">
           <p>Moves this edge outward; changes neighboring run lengths. Blank stays unknown.</p>
           <QuantityField label={'Overhang on '+edgeNames[edge]} quantity={shape.allowances[edge]} unit={project.unit} allowance onEnd={onEnd} onChange={q=>allowance(edge,q)}/>
-          <div className="sm-actions"><button onClick={()=>onChange(s=>Object.assign(s,applyDefault(s,edge,project,'end')))}>Use end default</button><button onClick={()=>onChange(s=>Object.assign(s,applyDefault(s,edge,project,'front')))}>Use front default</button></div>
         </section>:null}
         <div className="sm-finished"><span>Finished edge</span><strong>{formatLength(finished,project.unit)}</strong>{shape.basis==='cabinet'&&control.parameter?<small>{[value(shape.allowances[endEdges[0]]),baseValue,value(shape.allowances[endEdges[1]])].map(n=>formatLength(n,project.unit)).join(' + ')} = {formatLength(finished,project.unit)}<br/>{endEdges.map(e=>edgeNames[e]+': '+formatLength(value(shape.allowances[e]),project.unit)).join(' · ')}</small>:null}</div>
         <div className="sm-actions"><button onClick={()=>addRecord('measurement')}>＋ Reference measurement</button><button onClick={()=>addRecord('note')}>＋ Edge note</button></div>
         {shape.basis==='cabinet'?<section>
-          <details className="sm-section-details"><summary>Overhangs · all part allowances</summary>{edgeOrder(shape).filter(e=>e!==edge&&!shape.wallAllowances?.[e]).map(e=><div key={e} className="sm-allowance-row"><QuantityField label={edgeNames[e]+' overhang'} quantity={shape.allowances[e]} unit={project.unit} allowance onEnd={onEnd} onChange={q=>allowance(e,q)}/><div className="sm-actions"><button onClick={()=>onChange(s=>Object.assign(s,applyDefault(s,e,project,'end')))}>End default</button><button onClick={()=>onChange(s=>Object.assign(s,applyDefault(s,e,project,'front')))}>Front default</button></div></div>)}</details>
+          <details className="sm-section-details"><summary>Overhangs · all part allowances</summary>{edgeOrder(shape).filter(e=>e!==edge&&!shape.wallAllowances?.[e]).map(e=><div key={e} className="sm-allowance-row"><QuantityField label={edgeNames[e]+' overhang'} quantity={shape.allowances[e]} unit={project.unit} allowance onEnd={onEnd} onChange={q=>allowance(e,q)}/></div>)}</details>
           <button className="sm-zero-all" onClick={()=>onChange(s=>{edgeOrder(s).forEach(e=>{if(!s.allowances[e].input.trim())s.allowances[e]=quantity('0',project.unit,'allowance')})})}>Set remaining blank overhangs to 0</button>
           <p>No door thickness is added.</p>
         </section>:null}

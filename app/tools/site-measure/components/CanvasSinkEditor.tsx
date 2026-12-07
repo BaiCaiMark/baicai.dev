@@ -31,7 +31,7 @@ export default function CanvasSinkEditor({project,shape,refId,onSelect,onChange,
   }
   const finish=()=>{onEnd();onClose()}
   return <section className="sm-direct-editor sm-sink-editor" aria-label="Sink Center direct editor">
-    <div className="sm-sink-bar">
+    <div className="sm-sink-bar" data-measurement-readings>
       <label>Sink <select aria-label="Sink selector" value={refId} onChange={e=>{onEnd();onSelect(e.target.value);setConfirmRemove(false)}}>
         {sinks.map((sink,i)=><option key={sink.id} value={sink.id}>{i+1}</option>)}
       </select></label>

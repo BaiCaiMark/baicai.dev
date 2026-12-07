@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { insertFraction, nearestEdge, type ScreenEdge } from '../../app/tools/site-measure/components/touch'
+import { nearestEdge, type ScreenEdge } from '../../app/tools/site-measure/components/touch'
 const segment=(edge:ScreenEdge['edge'],ax:number,ay:number,bx:number,by:number,partId='L'):ScreenEdge=>({partId,edge,a:{x:ax,y:ay},b:{x:bx,y:by}})
 test('44 CSS pixel edge corridor includes the boundary and excludes distant taps',()=>{
   const edges=[segment('back',0,0,200,0)]
@@ -27,12 +27,3 @@ test('screen-distance selection survives scaling, rotation and mirror transforms
     assert.equal(nearestEdge({x:mid.x-dy/length*23,y:mid.y+dx/length*23},[e]),null)
   }
 })
-test('fraction shortcut inserts a token at the caret, replacing only the selected text',()=>{
-  for(const fraction of ['1/2','1/4','3/4','1/8','1/16']){
-    assert.deepEqual(insertFraction('25',2,2,fraction),{text:'25 '+fraction,caret:3+fraction.length})
-    assert.deepEqual(insertFraction('',0,0,fraction),{text:fraction,caret:fraction.length})
-    assert.deepEqual(insertFraction('25 1/4 + 12',3,6,fraction),{text:'25 '+fraction+' + 12',caret:3+fraction.length})
-  }
-  assert.deepEqual(insertFraction('25 + 12',5,5,'1/2'),{text:'25 + 1/2 12',caret:9})
-})
-

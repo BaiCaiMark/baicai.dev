@@ -62,7 +62,7 @@ export default function MeasureCanvas({ allowanceHighlight, area, areas, wallSke
     else{const h=box.width/ratio;box.y-=(h-box.height)/2;box.height=h}
     return box
   },[fitted,ratio])
-  const box=manual??fit,liveBox=useRef(box),liveDrag=useRef(drag)
+  const box=manual??fit,liveBox=useRef(box),liveDrag=useRef(drag),liveFitted=useRef(fitted)
   const firstRoom=useRef(area.id),initialFocused=useRef(false),previousFit=useRef(fitRequest),previousRoomFocus=useRef(roomFocus)
   const roomBox=useCallback((id:string):Bounds|null=>{
     const items=layout.filter(item=>item.areaId===id)
@@ -94,7 +94,7 @@ export default function MeasureCanvas({ allowanceHighlight, area, areas, wallSke
     return()=>cancelAnimationFrame(frame)
   },[fitRequest,fit])
   const screenScale=Math.max(box.width/Math.max(1,canvasSize.width),box.height/Math.max(1,canvasSize.height))
-  useLayoutEffect(()=>{liveBox.current=box;liveDrag.current=drag;manualView.current=manual!==null},[box,drag,manual])
+  useLayoutEffect(()=>{liveBox.current=box;liveDrag.current=drag;liveFitted.current=fitted;manualView.current=manual!==null},[box,drag,fitted,manual])
   useLayoutEffect(()=>{
     const node=svg.current;if(!node)return
     let previous={width:0,height:0}
@@ -102,7 +102,9 @@ export default function MeasureCanvas({ allowanceHighlight, area, areas, wallSke
       const rect=node.getBoundingClientRect(),next={width:rect.width,height:rect.height}
       if(next.width<=0||next.height<=0)return
       if(previous.width&&previous.height&&manualView.current&&(next.width!==previous.width||next.height!==previous.height)){
-        const b=liveBox.current
+        // Refit the drawing when a dock opens from Auto Fit, without carrying the old viewport's empty margins.
+        // A manually panned or zoomed view keeps its scale.
+        const b=resumeAutoFit.current?liveFitted.current:liveBox.current
         const scale=resumeAutoFit.current
           ? Math.max(b.width/next.width,b.height/next.height)
           : Math.max(b.width/previous.width,b.height/previous.height)

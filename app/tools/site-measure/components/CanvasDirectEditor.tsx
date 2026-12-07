@@ -30,15 +30,18 @@ export function DirectEdgeEditor({project,shape,edge,onChange,onEnd,onClose,onAd
   const currentNote=shape.fieldRecords.findLast(r=>r.kind==='note'&&r.edge===edge)
   return <section className="sm-direct-editor" aria-label={name+' edge properties'}>
     <header><div><strong>{name} · Edge</strong><span>OPEN / Treatment</span></div><button aria-label="Close direct editor" onClick={()=>{onEnd();onClose()}}>×</button></header>
+    <div className="sm-edge-readings" data-measurement-readings>
+      {shape.basis==='cabinet'&&!shape.wallAllowances?.[edge]?<label className="sm-direct-row">Overhang ({project.unit})
+        {shortInput(shape.allowances[edge],project.unit,name+' overhang',text=>onChange(s=>{
+          s.allowances[edge]=quantity(text,project.unit,'allowance')
+        },shape.id+'overhang-'+edge),onEnd)}
+      </label>:null}
+      <div className="sm-dimension-result"><span>Finished</span><strong>{formatLength(edgeLength(shape,edge),project.unit)}</strong></div>
+    </div>
     <div className="sm-direct-open" aria-label={name+' exposed edge'}>
       <strong>Exposure</strong><div><button type="button" aria-pressed={edgeOpen===true} onClick={()=>{onChange(s=>setEdgeOpen(s,edge,true,project));onEnd()}}>OPEN</button><button type="button" aria-pressed={!!shape.wallAllowances?.[edge]} onClick={()=>{onChange(s=>setEdgeOpen(s,edge,false,project));onEnd()}}>Wall</button></div>
     </div>
     {edgeOpen===false&&!shape.wallAllowances?.[edge]?<small>Saved exposure: Not OPEN</small>:null}
-    {shape.basis==='cabinet'&&!shape.wallAllowances?.[edge]?<label className="sm-direct-row">Overhang ({project.unit})
-      {shortInput(shape.allowances[edge],project.unit,name+' overhang',text=>onChange(s=>{
-        s.allowances[edge]=quantity(text,project.unit,'allowance')
-      },shape.id+'overhang-'+edge),onEnd)}
-    </label>:null}
     {shape.wallAllowances?.[edge] && value(shape.wallAllowances[edge]!) ? <small>Stored overhang {formatLength(value(shape.wallAllowances[edge]!),project.unit)} · select OPEN to restore.</small> : null}
     <div className="sm-direct-treatment"><div className="sm-direct-label"><strong>Edge Treatment</strong></div>
       <div className="sm-direct-chips" aria-label={name+' treatment'}>{treatments.map(t=><button key={t.id} data-treatment={t.id} type="button" aria-pressed={treatment===t.id} onClick={()=>editTreatment(t.id)}>{t.label}</button>)}</div>
@@ -46,7 +49,7 @@ export function DirectEdgeEditor({project,shape,edge,onChange,onEnd,onClose,onAd
     {treatment==='miter'?<small className="sm-direct-warning">Miter is recorded without automatic slab-thickness compensation.</small>:null}
     <div className="sm-direct-note-actions"><button onClick={addNote}>{note?'✎ Edit Note':'＋ Note'}</button><button onClick={onAdvanced}>Advanced</button></div>
     {showNote&&currentNote?.kind==='note'?<textarea aria-label={'Note on '+name} autoFocus value={currentNote.text} maxLength={4000} placeholder="e.g. wall out 1/4 inch" onChange={e=>onChange(s=>{const r=s.fieldRecords.find(x=>x.id===currentNote.id);if(r?.kind==='note')r.text=e.target.value},currentNote.id+'note')} onBlur={onEnd}/>:null}
-    <div className="sm-direct-bottom"><span>Finished: {formatLength(edgeLength(shape,edge),project.unit)}</span><button onClick={()=>{onEnd();onClose()}}>Done</button></div>
+    <div className="sm-direct-bottom"><button onClick={()=>{onEnd();onClose()}}>Done</button></div>
   </section>
 }
 export function DirectSinkEditor({project,shape,refId,onChange,onEnd,onClose,onAdvanced}:Common&{refId:string}) {

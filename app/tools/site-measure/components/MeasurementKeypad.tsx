@@ -2,15 +2,13 @@
 
 import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ComponentPropsWithoutRef, type ReactNode } from 'react'
 import type { Unit } from '../core/units'
-import { insertFraction } from './touch'
 
-type MeasurementKey = { label: string; text: string; fraction?: boolean } | { label: string; action: 'delete' | 'done' }
+type MeasurementKey = { label: string; text: string } | { label: string; action: 'delete' | 'clear' | 'done' }
 type Target = {
   id: string
   element: HTMLInputElement
   label: string
   unit: Unit
-  expression?: boolean
   press: (key: MeasurementKey) => void
 }
 
@@ -21,13 +19,12 @@ const ActionsContext = createContext<{
   deactivate: (element: HTMLInputElement) => void
 } | null>(null)
 const MAX_INPUT = 80
-const rows: MeasurementKey[][] = [
-  [{label:'7',text:'7'}, {label:'8',text:'8'}, {label:'9',text:'9'}, {label:'Backspace',action:'delete'}],
-  [{label:'4',text:'4'}, {label:'5',text:'5'}, {label:'6',text:'6'}, {label:'Space',text:' '}],
-  [{label:'1',text:'1'}, {label:'2',text:'2'}, {label:'3',text:'3'}, {label:'Done',action:'done'}],
-  [{label:'.',text:'.'}, {label:'0',text:'0'}, {label:'/',text:'/'}],
+const keys: MeasurementKey[] = [
+  {label:'7',text:'7'}, {label:'8',text:'8'}, {label:'9',text:'9'}, {label:'Backspace',action:'delete'},
+  {label:'4',text:'4'}, {label:'5',text:'5'}, {label:'6',text:'6'}, {label:'Space',text:' '},
+  {label:'1',text:'1'}, {label:'2',text:'2'}, {label:'3',text:'3'}, {label:'Clear',action:'clear'},
+  {label:'.',text:'.'}, {label:'0',text:'0'}, {label:'/',text:'/'}, {label:'Done',action:'done'},
 ]
-const shortcuts = ['1/16', '1/8', '1/4', '3/8', '1/2', '5/8', '3/4', '7/8']
 
 export function MeasurementInputProvider({ children }: { children: ReactNode }) {
   const [target, setTarget] = useState<Target | null>(null)
@@ -73,7 +70,7 @@ export function MeasurementInput({ label, targetLabel = label, unit, value, expr
   const { activate, deactivate, update } = useContext(ActionsContext)!
   const activeTarget = useContext(TargetContext)
   const targetId = useId()
-  const metadata = useRef({ label: targetLabel, unit, expression })
+  const metadata = useRef({ label: targetLabel, unit })
   const elementRef = useRef<HTMLInputElement>(null)
   const caretRef = useRef<number | null>(null)
   const handlers = useRef({ onChange, onEnd, onDone })
@@ -114,10 +111,11 @@ export function MeasurementInput({ label, targetLabel = label, unit, value, expr
     const start = element.selectionStart ?? text.length
     const end = element.selectionEnd ?? start
     const deletionStart = start === end ? Math.max(0, start - 1) : start
-    const next = 'action' in key
-      ? { text: text.slice(0, deletionStart) + text.slice(end), caret: deletionStart }
-      : key.fraction ? insertFraction(text, start, end, key.text)
-      : { text: text.slice(0, start) + key.text + text.slice(end), caret: start + key.text.length }
+    const next = 'text' in key
+      ? { text: text.slice(0, start) + key.text + text.slice(end), caret: start + key.text.length }
+      : key.action === 'clear'
+        ? { text: '', caret: 0 }
+        : { text: text.slice(0, deletionStart) + text.slice(end), caret: deletionStart }
     if (next.text.length > MAX_INPUT) return
 
     refocus.current = true
@@ -133,10 +131,10 @@ export function MeasurementInput({ label, targetLabel = label, unit, value, expr
 
   // Keep the label and units current even when a datum selector takes focus.
   useLayoutEffect(() => {
-    metadata.current = { label: targetLabel, unit, expression }
+    metadata.current = { label: targetLabel, unit }
     const element = elementRef.current
     if (element) update({ id: targetId, element, ...metadata.current, press })
-  }, [update, targetId, targetLabel, unit, expression, press])
+  }, [update, targetId, targetLabel, unit, press])
 
   useLayoutEffect(() => {
     const element = elementRef.current
@@ -147,17 +145,18 @@ export function MeasurementInput({ label, targetLabel = label, unit, value, expr
     return () => cancelAnimationFrame(frame)
   }, [activate, autoFocus, press, targetId])
 
-  return <input {...props} ref={attach} type="text" inputMode="none" data-measurement-input="" data-measurement-active={activeTarget?.id === targetId}
+  const active = activeTarget?.id === targetId
+  return <><input {...props} ref={attach} type="text" inputMode="none" data-measurement-input="" data-measurement-active={active}
     aria-label={label} value={value} autoComplete="off" spellCheck={false} maxLength={MAX_INPUT}
     onFocus={event => {
       if (refocus.current) return
       event.currentTarget.select()
-      activate({ id: targetId, element: event.currentTarget, label: targetLabel, unit, expression, press })
+      activate({ id: targetId, element: event.currentTarget, label: targetLabel, unit, press })
       onActivate?.()
     }}
     onClick={event => {
       // A pointer can click an already-focused field after dismissal.
-      activate({ id: targetId, element: event.currentTarget, label: targetLabel, unit, expression, press })
+      activate({ id: targetId, element: event.currentTarget, label: targetLabel, unit, press })
     }}
     onChange={event => onChange(event.target.value)}
     onBlur={onEnd}
@@ -167,6 +166,10 @@ export function MeasurementInput({ label, targetLabel = label, unit, value, expr
       event.stopPropagation()
       finish(event.currentTarget)
     }}/>
+    {expression && active ? <button type="button" className="sm-reference-add-reading"
+      aria-label="Add reading" onPointerDown={event => event.preventDefault()}
+      onClick={() => press({label:'Add reading',text:' + '})}>＋</button> : null}
+  </>
 }
 
 export function MeasurementKeypad() {
@@ -175,10 +178,22 @@ export function MeasurementKeypad() {
   useLayoutEffect(() => {
     const context = field?.closest<HTMLElement>('.sm-measurement-context')
     if (!field || !context) return
-    const bounds = context.getBoundingClientRect()
-    const input = field.getBoundingClientRect()
-    if (input.bottom > bounds.bottom - 5) context.scrollTop += input.bottom - bounds.bottom + 5
-    else if (input.top < bounds.top + 5) context.scrollTop -= bounds.top - input.top + 5
+    const readings = field.closest<HTMLElement>('[data-measurement-readings]') ?? field
+    const header = context.querySelector<HTMLElement>('.sm-context-heading')
+    const reveal = () => {
+      const bounds = context.getBoundingClientRect()
+      const top = bounds.top + (header?.offsetHeight ?? 0) + 4
+      const bottom = bounds.bottom - 4
+      const reading = readings.getBoundingClientRect()
+      const visible = reading.height <= bottom - top ? reading : field.getBoundingClientRect()
+      if (visible.bottom > bottom) context.scrollTop += visible.bottom - bottom
+      else if (visible.top < top) context.scrollTop -= top - visible.top
+    }
+    reveal()
+    const observer = new ResizeObserver(reveal)
+    observer.observe(context)
+    observer.observe(readings)
+    return () => observer.disconnect()
   }, [field])
 
   if (!target) return null
@@ -204,14 +219,8 @@ export function MeasurementKeypad() {
   return <section className="sm-measurement-keypad" aria-label="Measurement keypad">
     <div className="sm-keypad-heading">
       <span aria-live="polite">{target.label}</span>
-      {target.expression ? keyButton({label:'+ Reading',text:' + '}) : null}
       <span className="sm-keypad-unit">{target.unit === 'in' ? 'inch' : 'mm'}</span>
     </div>
-    <div className="sm-keypad-body">
-      <div className="sm-keypad-digits">{rows.flat().map(keyButton)}</div>
-      {target.unit === 'in' ? <div className="sm-keypad-fractions" aria-label="Fraction shortcuts" role="group">
-        {shortcuts.map(text => keyButton({label:text,text,fraction:true}))}
-      </div> : null}
-    </div>
+    <div className="sm-keypad-digits">{keys.map(keyButton)}</div>
   </section>
 }
