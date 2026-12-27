@@ -69,7 +69,18 @@ export const cadViewerTool = {
   icon: '/theme/icons/tools.svg',
 } satisfies ToolItem
 
-export const tools: ToolItem[] = [a5Tool, siteMeasureTool, cadViewerTool]
+export const hcccReadingTool = {
+  name: 'HCCC 2027 讀經進度',
+  slug: 'hccc-reading-2027',
+  href: '/tools/hccc-reading-2027',
+  description: 'HCCC 2027 Bible reading plan: 52 weekly readings, upcoming service date, and month-by-month lookup.',
+  status: 'Active',
+  category: 'Church',
+  shortLabel: 'HCCC',
+  icon: '/theme/icons/notes.svg',
+} satisfies ToolItem
+
+export const tools: ToolItem[] = [a5Tool, siteMeasureTool, cadViewerTool, hcccReadingTool]
 export const activeTools = tools.filter((tool) => tool.status === 'Active' && tool.href)
 export const toolCategories: ToolCategory[] = ['Work', 'Church', 'Personal', 'Utility']
 

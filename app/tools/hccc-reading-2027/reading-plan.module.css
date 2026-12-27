@@ -1,0 +1,49 @@
+.container { max-width: 1000px; }
+.summary { margin: 0 0 26px; font-size: 1rem; color: var(--muted); }
+.feature { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 22px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 28px 34px; box-shadow: var(--shadow); margin: 0 0 34px; }
+.featureDate { color: var(--muted); font-size: .95rem; font-variant-numeric: tabular-nums; margin: 8px 0 6px; }
+.featureBook { font-size: clamp(1.65rem, 4vw, 2.65rem); line-height: 1.3; margin: 8px 0; font-weight: 650; }
+.featureVerse { margin: 0; font-size: 1.35rem; color: var(--brand); font-weight: 600; }
+.featureAside { border-left: 1px solid var(--border); padding-left: 24px; text-align: right; display:grid; gap: 10px; align-content: end; }
+.featureAside p { font-size: .9rem; color: var(--muted); margin: 0; }
+.listHeader { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin: 10px 0 18px; }
+.listHeader h2 { font-size: 1.75rem; font-weight: 600; margin: 0; }
+.monthLabel select { font: inherit; min-height: 44px; color: var(--foreground); border: 1px solid var(--border); background: var(--surface); border-radius: 5px; padding: 8px 14px; cursor: pointer; }
+.srOnly { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.month { margin: 0 0 26px; scroll-margin-top: 20px; }
+.month h3 { display: flex; align-items: baseline; gap: 12px; font-size: 1.4rem; font-weight: 600; margin: 0 0 9px; }
+.month h3 span { font-size: .875rem; color: var(--muted); font-weight: 400; }
+.rows { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
+.row, .current { display: grid; grid-template-columns: 78px minmax(0,1fr) auto; align-items: center; gap: 16px; padding: 14px 20px; border-bottom: 1px solid var(--border); scroll-margin-top: 100px; }
+.row:last-child, .current:last-child { border-bottom: 0; }
+.current { background: var(--surface-soft); box-shadow: inset 4px 0 var(--accent); }
+.rowDate { color: var(--muted); font-size: .875rem; line-height: 1.35; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.rowDate time { display: block; font-size: 1.125rem; color: var(--foreground); margin-top: 2px; font-weight: 600; }
+.rowBook { min-width: 0; font-size: 1.125rem; line-height: 1.4; font-weight: 600; overflow-wrap: break-word; }
+.rowVerse { color: var(--brand); font-size: 1rem; font-weight: 600; white-space: nowrap; }
+.status { display: inline-block; margin-left: 8px; font-size: .75rem; color: var(--accent); font-weight: 500; }
+.source { border-top: 1px solid var(--border); margin: 40px 0 0; padding-top: 22px; font-size: .875rem; color: var(--muted); }
+@media (max-width: 600px) {
+  .feature { grid-template-columns: 1fr; gap: 14px; padding: 23px 20px; }
+  .featureAside { border-left: 0; border-top: 1px solid var(--border); padding: 15px 0 0; display: flex; justify-content: space-between; align-items: center; text-align: left; }
+  .featureAside p { font-size: .875rem; }
+  .row, .current { grid-template-columns: 62px minmax(0,1fr) auto; padding: 12px 13px; gap: 9px; }
+  .rowBook { font-size: 1rem; }
+  .rowVerse { font-size: .94rem; }
+  .rowDate time { font-size: 1rem; }
+  .status { font-size: .75rem; margin-left: 0; display: block; margin-top: 3px; }
+  .listHeader h2 { font-size: 1.4rem; }
+}
+@media (max-width: 345px) {
+  .row, .current { grid-template-columns: 55px minmax(0,1fr); gap: 6px; }
+  .rowVerse { grid-column: 2; }
+  .rowDate { grid-row: span 2; }
+  .listHeader { flex-wrap: wrap; }
+  .featureAside { align-items: flex-start; flex-wrap: wrap; }
+}
+@media print {
+  .month[hidden] { display: block !important; }
+  .featureAside button, .monthLabel { display: none; }
+  .feature, .rows { box-shadow: none; }
+  .month { break-inside: avoid; }
+}
