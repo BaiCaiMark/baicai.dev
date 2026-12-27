@@ -1,0 +1,740 @@
+{
+  "title": "HCCC 2027 讀經進度",
+  "church": "哈利路亞豐盛生命靈糧堂",
+  "year": 2027,
+  "weeks": [
+    {
+      "week": 1,
+      "date": "2027-01-02",
+      "book": "出埃及記",
+      "chapters": "1–6章",
+      "readings": [
+        {
+          "book": "出埃及記",
+          "from": 1,
+          "to": 6
+        }
+      ],
+      "ps": ""
+    },
+    {
+      "week": 2,
+      "date": "2027-01-09",
+      "book": "出埃及記",
+      "chapters": "7–12章",
+      "readings": [
+        {
+          "book": "出埃及記",
+          "from": 7,
+          "to": 12
+        }
+      ],
+      "ps": ""
+    },
+    {
+      "week": 3,
+      "date": "2027-01-16",
+      "book": "出埃及記",
+      "chapters": "13–18章",
+      "readings": [
+        {
+          "book": "出埃及記",
+          "from": 13,
+          "to": 18
+        }
+      ],
+      "ps": ""
+    },
+    {
+      "week": 4,
+      "date": "2027-01-23",
+      "book": "出埃及記",
+      "chapters": "19–24章",
+      "readings": [
+        {
+          "book": "出埃及記",
+          "from": 19,
+          "to": 24
+        }
+      ],
+      "ps": ""
+    },
+    {
+      "week": 5,
+      "date": "2027-01-30",
+      "book": "出埃及記",
+      "chapters": "25–30章",
+      "readings": [
+        {
+          "book": "出埃及記",
+          "from": 25,
+          "to": 30
+        }
+      ],
+      "ps": ""
+    },
+    {
+      "week": 6,
+      "date": "2027-02-06",
+      "book": "出埃及記",
+      "chapters": "31–35章",
+      "readings": [
+        {
+          "book": "出埃及記",
+          "from": 31,
+          "to": 35
+        }
+      ],
+      "ps": ""
+    },
+    {
+      "week": 7,
+      "date": "2027-02-13",
+      "book": "出埃及記",
+      "chapters": "36–40章",
+      "readings": [
+        {
+          "book": "出埃及記",
+          "from": 36,
+          "to": 40
+        }
+      ],
+      "ps": ""
+    },
+    {
+      "week": 8,
+      "date": "2027-02-20",
+      "book": "申命記",
+      "chapters": "1–6章",
+      "readings": [
+        {
+          "book": "申命記",
+          "from": 1,
+          "to": 6
+        }
+      ],
+      "ps": ""
+    },
+    {
+      "week": 9,
+      "date": "2027-02-27",
+      "book": "申命記",
+      "chapters": "7–12章",
+      "readings": [
+        {
+          "book": "申命記",
+          "from": 7,
+          "to": 12
+        }
+      ],
+      "ps": ""
+    },
+    {
+      "week": 10,
+      "date": "2027-03-06",
+      "book": "申命記",
+      "chapters": "13–18章",
+      "readings": [
+        {
+          "book": "申命記",
+          "from": 13,
+          "to": 18
+        }
+      ],
+      "ps": ""
+    },
+    {
+      "week": 11,
+      "date": "2027-03-13",
+      "book": "申命記",
+      "chapters": "19–24章",
+      "readings": [
+        {
+          "book": "申命記",
+          "from": 19,
+          "to": 24
+        }
+      ],
+      "ps": ""
+    },
+    {
+      "week": 12,
+      "date": "2027-03-20",
+      "book": "申命記",
+      "chapters": "25–29章",
+      "readings": [
+        {
+          "book": "申命記",
+          "from": 25,
+          "to": 29
+        }
+      ],
+      "ps": ""
+    },
+    {
+      "week": 13,
+      "date": "2027-03-27",
+      "book": "申命記",
+      "chapters": "30–34章",
+      "readings": [
+        {
+          "book": "申命記",
+          "from": 30,
+          "to": 34
+        }
+      ],
+      "ps": ""
+    },
+    {
+      "week": 14,
+      "date": "2027-04-03",
+      "book": "路得記",
+      "chapters": "1–4章",
+      "readings": [
+        {
+          "book": "路得記",
+          "from": 1,
+          "to": 4
+        }
+      ],
+      "ps": ""
+    },
+    {
+      "week": 15,
+      "date": "2027-04-10",
+      "book": "尼希米記",
+      "chapters": "1–6章",
+      "readings": [
+        {
+          "book": "尼希米記",
+          "from": 1,
+          "to": 6
+        }
+      ],
+      "ps": ""
+    },
+    {
+      "week": 16,
+      "date": "2027-04-17",
+      "book": "尼希米記",
+      "chapters": "7–13章",
+      "readings": [
+        {
+          "book": "尼希米記",
+          "from": 7,
+          "to": 13
+        }
+      ],
+      "ps": ""
+    },
+    {
+      "week": 17,
+      "date": "2027-04-24",
+      "book": "歷代志上",
+      "chapters": "1–6章",
+      "readings": [
+        {
+          "book": "歷代志上",
+          "from": 1,
+          "to": 6
+        }
+      ],
+      "ps": ""
+    },
+    {
+      "week": 18,
+      "date": "2027-05-01",
+      "book": "歷代志上",
+      "chapters": "7–12章",
+      "readings": [
+        {
+          "book": "歷代志上",
+          "from": 7,
+          "to": 12
+        }
+      ],
+      "ps": ""
+    },
+    {
+      "week": 19,
+      "date": "2027-05-08",
+      "book": "歷代志上",
+      "chapters": "13–18章",
+      "readings": [
+        {
+          "book": "歷代志上",
+          "from": 13,
+          "to": 18
+        }
+      ],
+      "ps": ""
+    },
+    {
+      "week": 20,
+      "date": "2027-05-15",
+      "book": "歷代志上",
+      "chapters": "19–24章",
+      "readings": [
+        {
+          "book": "歷代志上",
+          "from": 19,
+          "to": 24
+        }
+      ],
+      "ps": ""
+    },
+    {
+      "week": 21,
+      "date": "2027-05-22",
+      "book": "歷代志上",
+      "chapters": "25–29章",
+      "readings": [
+        {
+          "book": "歷代志上",
+          "from": 25,
+          "to": 29
+        }
+      ],
+      "ps": ""
+    },
+    {
+      "week": 22,
+      "date": "2027-05-29",
+      "book": "歷代志下",
+      "chapters": "1–6章",
+      "readings": [
+        {
+          "book": "歷代志下",
+          "from": 1,
+          "to": 6
+        }
+      ],
+      "ps": ""
+    },
+    {
+      "week": 23,
+      "date": "2027-06-05",
+      "book": "歷代志下",
+      "chapters": "7–12章",
+      "readings": [
+        {
+          "book": "歷代志下",
+          "from": 7,
+          "to": 12
+        }
+      ],
+      "ps": ""
+    },
+    {
+      "week": 24,
+      "date": "2027-06-12",
+      "book": "歷代志下",
+      "chapters": "13–18章",
+      "readings": [
+        {
+          "book": "歷代志下",
+          "from": 13,
+          "to": 18
+        }
+      ],
+      "ps": ""
+    },
+    {
+      "week": 25,
+      "date": "2027-06-19",
+      "book": "歷代志下",
+      "chapters": "19–24章",
+      "readings": [
+        {
+          "book": "歷代志下",
+          "from": 19,
+          "to": 24
+        }
+      ],
+      "ps": ""
+    },
+    {
+      "week": 26,
+      "date": "2027-06-26",
+      "book": "歷代志下",
+      "chapters": "25–30章",
+      "readings": [
+        {
+          "book": "歷代志下",
+          "from": 25,
+          "to": 30
+        }
+      ],
+      "ps": ""
+    },
+    {
+      "week": 27,
+      "date": "2027-07-03",
+      "book": "歷代志下",
+      "chapters": "31–36章",
+      "readings": [
+        {
+          "book": "歷代志下",
+          "from": 31,
+          "to": 36
+        }
+      ],
+      "ps": ""
+    },
+    {
+      "week": 28,
+      "date": "2027-07-10",
+      "book": "以斯拉記",
+      "chapters": "1–5章",
+      "readings": [
+        {
+          "book": "以斯拉記",
+          "from": 1,
+          "to": 5
+        }
+      ],
+      "ps": ""
+    },
+    {
+      "week": 29,
+      "date": "2027-07-17",
+      "book": "以斯拉記",
+      "chapters": "6–10章",
+      "readings": [
+        {
+          "book": "以斯拉記",
+          "from": 6,
+          "to": 10
+        }
+      ],
+      "ps": ""
+    },
+    {
+      "week": 30,
+      "date": "2027-07-24",
+      "book": "撒迦利亞書",
+      "chapters": "1–7章",
+      "readings": [
+        {
+          "book": "撒迦利亞書",
+          "from": 1,
+          "to": 7
+        }
+      ],
+      "ps": ""
+    },
+    {
+      "week": 31,
+      "date": "2027-07-31",
+      "book": "撒迦利亞書",
+      "chapters": "8–14章",
+      "readings": [
+        {
+          "book": "撒迦利亞書",
+          "from": 8,
+          "to": 14
+        }
+      ],
+      "ps": ""
+    },
+    {
+      "week": 32,
+      "date": "2027-08-07",
+      "book": "哈該書＋瑪拉基書",
+      "chapters": "共6章",
+      "readings": [
+        {
+          "book": "哈該書",
+          "from": 1,
+          "to": 2
+        },
+        {
+          "book": "瑪拉基書",
+          "from": 1,
+          "to": 4
+        }
+      ],
+      "ps": ""
+    },
+    {
+      "week": 33,
+      "date": "2027-08-14",
+      "book": "路加福音",
+      "chapters": "1–6章",
+      "readings": [
+        {
+          "book": "路加福音",
+          "from": 1,
+          "to": 6
+        }
+      ],
+      "ps": ""
+    },
+    {
+      "week": 34,
+      "date": "2027-08-21",
+      "book": "路加福音",
+      "chapters": "7–12章",
+      "readings": [
+        {
+          "book": "路加福音",
+          "from": 7,
+          "to": 12
+        }
+      ],
+      "ps": ""
+    },
+    {
+      "week": 35,
+      "date": "2027-08-28",
+      "book": "路加福音",
+      "chapters": "13–18章",
+      "readings": [
+        {
+          "book": "路加福音",
+          "from": 13,
+          "to": 18
+        }
+      ],
+      "ps": ""
+    },
+    {
+      "week": 36,
+      "date": "2027-09-04",
+      "book": "路加福音",
+      "chapters": "19–24章",
+      "readings": [
+        {
+          "book": "路加福音",
+          "from": 19,
+          "to": 24
+        }
+      ],
+      "ps": ""
+    },
+    {
+      "week": 37,
+      "date": "2027-09-11",
+      "book": "使徒行傳",
+      "chapters": "1–6章",
+      "readings": [
+        {
+          "book": "使徒行傳",
+          "from": 1,
+          "to": 6
+        }
+      ],
+      "ps": ""
+    },
+    {
+      "week": 38,
+      "date": "2027-09-18",
+      "book": "使徒行傳",
+      "chapters": "7–12章",
+      "readings": [
+        {
+          "book": "使徒行傳",
+          "from": 7,
+          "to": 12
+        }
+      ],
+      "ps": ""
+    },
+    {
+      "week": 39,
+      "date": "2027-09-25",
+      "book": "使徒行傳",
+      "chapters": "13–18章",
+      "readings": [
+        {
+          "book": "使徒行傳",
+          "from": 13,
+          "to": 18
+        }
+      ],
+      "ps": ""
+    },
+    {
+      "week": 40,
+      "date": "2027-10-02",
+      "book": "使徒行傳",
+      "chapters": "19–24章",
+      "readings": [
+        {
+          "book": "使徒行傳",
+          "from": 19,
+          "to": 24
+        }
+      ],
+      "ps": ""
+    },
+    {
+      "week": 41,
+      "date": "2027-10-09",
+      "book": "使徒行傳",
+      "chapters": "25–28章",
+      "readings": [
+        {
+          "book": "使徒行傳",
+          "from": 25,
+          "to": 28
+        }
+      ],
+      "ps": ""
+    },
+    {
+      "week": 42,
+      "date": "2027-10-16",
+      "book": "羅馬書",
+      "chapters": "1–6章",
+      "readings": [
+        {
+          "book": "羅馬書",
+          "from": 1,
+          "to": 6
+        }
+      ],
+      "ps": ""
+    },
+    {
+      "week": 43,
+      "date": "2027-10-23",
+      "book": "羅馬書",
+      "chapters": "7–11章",
+      "readings": [
+        {
+          "book": "羅馬書",
+          "from": 7,
+          "to": 11
+        }
+      ],
+      "ps": ""
+    },
+    {
+      "week": 44,
+      "date": "2027-10-30",
+      "book": "羅馬書",
+      "chapters": "12–16章",
+      "readings": [
+        {
+          "book": "羅馬書",
+          "from": 12,
+          "to": 16
+        }
+      ],
+      "ps": ""
+    },
+    {
+      "week": 45,
+      "date": "2027-11-06",
+      "book": "帖撒羅尼迦前書",
+      "chapters": "1–5章",
+      "readings": [
+        {
+          "book": "帖撒羅尼迦前書",
+          "from": 1,
+          "to": 5
+        }
+      ],
+      "ps": ""
+    },
+    {
+      "week": 46,
+      "date": "2027-11-13",
+      "book": "帖撒羅尼迦後書",
+      "chapters": "1–3章",
+      "readings": [
+        {
+          "book": "帖撒羅尼迦後書",
+          "from": 1,
+          "to": 3
+        }
+      ],
+      "ps": ""
+    },
+    {
+      "week": 47,
+      "date": "2027-11-20",
+      "book": "啟示錄",
+      "chapters": "1–6章",
+      "readings": [
+        {
+          "book": "啟示錄",
+          "from": 1,
+          "to": 6
+        }
+      ],
+      "ps": ""
+    },
+    {
+      "week": 48,
+      "date": "2027-11-27",
+      "book": "啟示錄",
+      "chapters": "7–12章",
+      "readings": [
+        {
+          "book": "啟示錄",
+          "from": 7,
+          "to": 12
+        }
+      ],
+      "ps": ""
+    },
+    {
+      "week": 49,
+      "date": "2027-12-04",
+      "book": "啟示錄",
+      "chapters": "13–17章",
+      "readings": [
+        {
+          "book": "啟示錄",
+          "from": 13,
+          "to": 17
+        }
+      ],
+      "ps": ""
+    },
+    {
+      "week": 50,
+      "date": "2027-12-11",
+      "book": "啟示錄",
+      "chapters": "18–22章",
+      "readings": [
+        {
+          "book": "啟示錄",
+          "from": 18,
+          "to": 22
+        }
+      ],
+      "ps": ""
+    },
+    {
+      "week": 51,
+      "date": "2027-12-18",
+      "book": "彼得前書",
+      "chapters": "1–5章",
+      "readings": [
+        {
+          "book": "彼得前書",
+          "from": 1,
+          "to": 5
+        }
+      ],
+      "ps": ""
+    },
+    {
+      "week": 52,
+      "date": "2027-12-25",
+      "book": "彼得後書",
+      "chapters": "1–3章",
+      "readings": [
+        {
+          "book": "彼得後書",
+          "from": 1,
+          "to": 3
+        }
+      ],
+      "ps": ""
+    }
+  ]
+}
