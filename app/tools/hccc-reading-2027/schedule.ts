@@ -17,3 +17,21 @@ export function vancouverDate(now: Date) {
 export function upcomingWeek(today: string) {
   return weeks.find(week => week.date >= today) ?? weeks[weeks.length - 1]
 }
+
+/** Each date in the church's table is the final day of its reading week (Saturday). */
+export function readingStartDate(meetingDate: string) {
+  const date = new Date(meetingDate + 'T00:00:00Z')
+  date.setUTCDate(date.getUTCDate() - 6)
+  return date.toISOString().slice(0, 10)
+}
+
+export function readingPeriodLabel(meetingDate: string) {
+  const shortDate = (date: string) => Number(date.slice(5, 7)) + '/' + Number(date.slice(8))
+  return shortDate(readingStartDate(meetingDate)) + '–' + shortDate(meetingDate)
+}
+
+export function readingYearStatus(today: string) {
+  if (today < readingStartDate(weeks[0].date)) return 'before'
+  if (today > weeks[weeks.length - 1].date) return 'ended'
+  return 'active'
+}
