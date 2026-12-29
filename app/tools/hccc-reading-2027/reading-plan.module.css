@@ -95,3 +95,31 @@
   .primaryCard, .rows { box-shadow: none; }
   .month { break-inside: avoid; }
 }
+
+.cardWeek span { white-space: nowrap; }
+.listNote { margin: 4px 0 0; font-size: .8rem; color: var(--muted); }
+@keyframes readingCardArrive {
+  from { opacity: 0; transform: translateY(9px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .primaryCard { animation: readingCardArrive .48s cubic-bezier(.2,.75,.3,1) backwards; }
+  .sideCard, .boundaryCard { animation: readingCardArrive .44s cubic-bezier(.2,.75,.3,1) backwards; }
+  .weekCards > :first-child { animation-delay: .10s; }
+  .weekCards > :last-child { animation-delay: .18s; }
+  .timelineMonth { transition: background-color .18s ease, border-color .18s ease; }
+}
+
+.weekCards { touch-action: pan-y pinch-zoom; }
+.sideCard[data-interactive='true'] { position: relative; cursor: pointer; }
+.cardNav { position: absolute; inset: 0; border: 0; border-radius: inherit; background: transparent; cursor: pointer; }
+.cardNav:focus-visible { outline-offset: -4px; }
+.sideCard[data-interactive='true']:hover { border-color: var(--accent); background: var(--surface-soft); }
+.sideCard[data-interactive='true']:active { background: var(--brand-soft); }
+.returnButton { padding: 0; min-height: 26px; border: 0; background: none; color: var(--brand); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+@media (prefers-reduced-motion: no-preference) {
+  .sideCard[data-interactive='true'] { transition: transform .18s ease, background-color .18s ease, border-color .18s ease, box-shadow .18s ease; }
+  .sideCard[data-interactive='true']:hover { transform: translateY(-3px); box-shadow: var(--shadow); }
+  .sideCard[data-interactive='true']:active, .primaryCard:active { transform: scale(.985); }
+  .primaryCard { transition: transform .18s ease; }
+}

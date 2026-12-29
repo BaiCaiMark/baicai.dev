@@ -1,7 +1,7 @@
 'use client'
 
-import { useState, useSyncExternalStore } from 'react'
-import { months, upcomingWeek, vancouverDate, weeks } from './schedule'
+import { useRef, useState, useSyncExternalStore, type TouchEvent } from 'react'
+import { months, readingPeriodLabel, readingYearStatus, upcomingWeek, vancouverDate, weeks } from './schedule'
 import styles from './reading-plan.module.css'
 
 function subscribe(listener: () => void) {
@@ -19,20 +19,24 @@ const getToday = () => vancouverDate(new Date())
 const serverToday = () => weeks[0].date
 type Week = (typeof weeks)[number]
 
-function ReadingCard({ week, label, featured = false }: { week: Week, label: string, featured?: boolean }) {
+function ReadingCard({ week, label, featured = false, direction, onSelect, onReturn }: {
+  week: Week, label: string, featured?: boolean,
+  direction?: 'previous' | 'next', onSelect?: () => void, onReturn?: () => void,
+}) {
   const Tag = featured ? 'h2' : 'h3'
   return (
-    <article className={featured ? styles.primaryCard : styles.sideCard}>
+    <article key={featured ? week.week : undefined} className={featured ? styles.primaryCard : styles.sideCard} data-interactive={Boolean(onSelect)} aria-live={featured ? "polite" : undefined}>
       <div className={styles.cardTop}>
-        <span className={styles.cardLabel}>{label}</span>
-        <time dateTime={week.date}>{Number(week.date.slice(5, 7))} 月 {Number(week.date.slice(8))} 日</time>
+        <span className={styles.cardLabel}>{direction === 'previous' && <span aria-hidden="true">← </span>}{label}{direction === 'next' && <span aria-hidden="true"> →</span>}</span>
+        <time dateTime={week.date}>主日 {Number(week.date.slice(5, 7))}/{Number(week.date.slice(8))}</time>
       </div>
       <div className={styles.cardBody}>
-        <p className={styles.cardWeek}>第 {week.week} 週</p>
+        <p className={styles.cardWeek}>第 {week.week} 週 <span>· {readingPeriodLabel(week.date)}</span></p>
         <Tag className={styles.cardBook}>{week.book}</Tag>
         <p className={styles.cardChapters}>{week.chapters}</p>
       </div>
-      {featured && <div className={styles.cardFoot}><span>2027 讀經旅程</span><span>{String(week.week).padStart(2, '0')} / 52</span></div>}
+      {featured && <div className={styles.cardFoot}>{onReturn ? <button type="button" className={styles.returnButton} onClick={onReturn}>返回本週</button> : <span>2027 讀經旅程</span>}<span>{String(week.week).padStart(2, '0')} / 52</span></div>}
+      {onSelect && <button type="button" className={styles.cardNav} onClick={onSelect} aria-label={`查看第 ${week.week} 週：${week.book} ${week.chapters}`} />}
     </article>
   )
 }
@@ -40,14 +44,41 @@ function ReadingCard({ week, label, featured = false }: { week: Week, label: str
 export default function ReadingPlan() {
   const today = useSyncExternalStore(subscribe, getToday, serverToday)
   const [month, setMonth] = useState('all')
+  const [viewedWeek, setViewedWeek] = useState<number | null>(null)
+  const touchOrigin = useRef<{ x: number, y: number } | null>(null)
   const current = upcomingWeek(today)
-  const ended = today > weeks[weeks.length - 1].date
-  const before = today < weeks[0].date
-  const previous = weeks[current.week - 2]
-  const next = weeks[current.week]
-  const label = ended ? '年度最後一週' : before ? '即將開始' : '本週讀經'
+  const yearStatus = readingYearStatus(today)
+  const ended = yearStatus === 'ended'
+  const before = yearStatus === 'before'
+  const displayed = weeks[(viewedWeek ?? current.week) - 1]
+  const browsing = displayed.week !== current.week
+  const previous = weeks[displayed.week - 2]
+  const next = weeks[displayed.week]
+  const label = browsing ? '翻閱讀經' : ended ? '年度最後一週' : before ? '即將開始' : '本週讀經'
   const currentMonth = Number(current.date.slice(5, 7))
   const elapsed = weeks.filter(week => week.date < today).length
+
+  function selectWeek(number: number) {
+    if (number < 1 || number > weeks.length) return
+    setViewedWeek(number === current.week ? null : number)
+  }
+
+  function startSwipe(event: TouchEvent<HTMLElement>) {
+    const touch = event.touches[0]
+    touchOrigin.current = event.touches.length === 1 ? { x: touch.clientX, y: touch.clientY } : null
+  }
+
+  function finishSwipe(event: TouchEvent<HTMLElement>) {
+    const origin = touchOrigin.current
+    touchOrigin.current = null
+    const touch = event.changedTouches[0]
+    if (!origin || !touch || event.touches.length) return
+    const dx = touch.clientX - origin.x
+    const dy = touch.clientY - origin.y
+    if (Math.abs(dx) >= 48 && Math.abs(dx) > Math.abs(dy) * 1.5) {
+      selectWeek(displayed.week + (dx < 0 ? 1 : -1))
+    }
+  }
 
   function showMonth(number: number) {
     setMonth(String(number))
@@ -58,12 +89,12 @@ export default function ReadingPlan() {
 
   return (
     <>
-      <section className={styles.weekCards} aria-label="近期讀經">
-        {previous ? <ReadingCard week={previous} label={ended ? '前一週' : '上週讀經'} /> : (
+      <section className={styles.weekCards} aria-label="近期讀經" onTouchStart={startSwipe} onTouchEnd={finishSwipe} onTouchCancel={() => { touchOrigin.current = null }}>
+        {previous ? <ReadingCard week={previous} label={browsing || ended ? '前一週' : '上週讀經'} direction="previous" onSelect={() => selectWeek(previous.week)} /> : (
           <article className={styles.boundaryCard}><span className={styles.cardLabel}>年度起點</span><p>新一年的讀經旅程</p><span>2027 · 52 週</span></article>
         )}
-        <ReadingCard week={current} label={label} featured />
-        {next ? <ReadingCard week={next} label={before ? '第二週讀經' : '下週讀經'} /> : (
+        <ReadingCard week={displayed} label={label} featured onReturn={browsing ? () => setViewedWeek(null) : undefined} />
+        {next ? <ReadingCard week={next} label={browsing ? '後一週' : before ? '第二週讀經' : '下週讀經'} direction="next" onSelect={() => selectWeek(next.week)} /> : (
           <article className={styles.boundaryCard}><span className={styles.cardLabel}>年度終點</span><p>這一年的讀經旅程</p><span>12 月 25 日 · 第 52 週</span></article>
         )}
       </section>
@@ -74,7 +105,7 @@ export default function ReadingPlan() {
             <p className={styles.timelineKicker}>2027 · READING JOURNEY</p>
             <h2>一年的讀經旅程</h2>
           </div>
-          <p className={styles.timelinePosition}>{before ? '即將從第 1 週開始' : ended ? '全年週次已結束' : <>第 <strong>{current.week}</strong> / 52 週</>}</p>
+          <p className={styles.timelinePosition}>{before ? '即將從 12 月 27 日開始' : ended ? '全年週次已結束' : <>第 <strong>{current.week}</strong> / 52 週</>}</p>
         </div>
         <div className={styles.timelineMonths}>
           {months.map(group => (
@@ -104,7 +135,7 @@ export default function ReadingPlan() {
       </section>
 
       <div className={styles.listHeader} id="reading-list">
-        <h2>全年進度</h2>
+        <div><h2>全年進度</h2><p className={styles.listNote}>日期為各週主日，讀經自前一個週日開始。</p></div>
         <label className={styles.monthLabel}>
           <span className={styles.srOnly}>篩選月份</span>
           <select aria-label="篩選月份" value={month} onChange={event => setMonth(event.target.value)}>
