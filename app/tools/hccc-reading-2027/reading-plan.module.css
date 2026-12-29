@@ -1,11 +1,44 @@
 .container { max-width: 1000px; }
-.summary { margin: 0 0 26px; font-size: 1rem; color: var(--muted); }
-.feature { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 22px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 28px 34px; box-shadow: var(--shadow); margin: 0 0 34px; }
-.featureDate { color: var(--muted); font-size: .95rem; font-variant-numeric: tabular-nums; margin: 8px 0 6px; }
-.featureBook { font-size: clamp(1.65rem, 4vw, 2.65rem); line-height: 1.3; margin: 8px 0; font-weight: 650; }
-.featureVerse { margin: 0; font-size: 1.35rem; color: var(--brand); font-weight: 600; }
-.featureAside { border-left: 1px solid var(--border); padding-left: 24px; text-align: right; display:grid; gap: 10px; align-content: end; }
-.featureAside p { font-size: .9rem; color: var(--muted); margin: 0; }
+.summary { margin: 0 0 26px; font-size: .95rem; color: var(--muted); }
+.weekCards { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.55fr) minmax(0, 1fr); align-items: center; gap: 12px; margin: 0 0 20px; }
+.primaryCard, .sideCard, .boundaryCard { min-width: 0; display: flex; flex-direction: column; border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
+.primaryCard { min-height: 228px; position: relative; isolation: isolate; padding: 20px 24px; border-color: color-mix(in srgb, var(--accent) 55%, var(--border)); background: linear-gradient(145deg, var(--surface) 12%, var(--brand-soft)); box-shadow: var(--shadow); }
+.primaryCard::before { content: ''; position: absolute; pointer-events: none; z-index: -1; width: 210px; height: 210px; right: -82px; top: -90px; border-radius: 50%; border: 1px solid color-mix(in srgb, var(--accent) 26%, transparent); box-shadow: 0 0 0 18px color-mix(in srgb, var(--accent) 5%, transparent), 0 0 0 36px color-mix(in srgb, var(--accent) 4%, transparent); }
+.sideCard, .boundaryCard { min-height: 174px; background: var(--surface); padding: 17px 18px; }
+.boundaryCard { justify-content: center; gap: 5px; color: var(--muted); background: transparent; border-style: dashed; }
+.boundaryCard p { font-size: 1.05rem; color: var(--foreground); margin: 7px 0 0; font-weight: 500; }
+.boundaryCard > span:last-child { font-size: .82rem; }
+.cardTop { display: flex; justify-content: space-between; gap: 5px 10px; align-items: flex-start; flex-wrap: wrap; }
+.cardLabel { font-size: .8rem; color: var(--accent); font-weight: 650; letter-spacing: .09em; }
+.primaryCard .cardLabel { background: color-mix(in srgb, var(--accent) 13%, var(--surface)); padding: 3px 9px; border-radius: 4px; color: var(--brand); }
+.cardTop time { font-size: .87rem; font-variant-numeric: tabular-nums; color: var(--muted); }
+.cardBody { margin: auto 0; padding: 14px 0; }
+.cardWeek { font-size: .82rem; color: var(--muted); margin: 0 0 5px; font-variant-numeric: tabular-nums; }
+.cardBook { font-size: clamp(1.1rem, 2vw, 1.45rem); margin: 0 0 4px; line-height: 1.3; font-weight: 650; overflow-wrap: anywhere; }
+.primaryCard .cardBook { font-size: clamp(1.65rem, 3.4vw, 2.35rem); }
+.cardChapters { margin: 0; color: var(--brand); font-size: 1rem; font-weight: 600; overflow-wrap: anywhere; }
+.primaryCard .cardChapters { font-size: 1.35rem; }
+.cardFoot { border-top: 1px solid color-mix(in srgb, var(--accent) 30%, var(--border)); padding-top: 10px; display: flex; align-items: center; justify-content: space-between; gap: 8px; color: var(--muted); font-size: .74rem; font-variant-numeric: tabular-nums; }
+.cardFoot span:last-child { color: var(--brand); font-weight: 600; letter-spacing: .1em; }
+.timeline { padding: 18px 22px 16px; border: 1px solid var(--border); background: var(--surface); border-radius: var(--radius); margin: 0 0 34px; }
+.timelineHeading { display: flex; justify-content: space-between; align-items: end; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+.timelineKicker { font-size: .64rem; letter-spacing: .15em; color: var(--accent); font-weight: 600; margin: 0 0 3px; }
+.timelineHeading h2 { margin: 0; font-weight: 600; font-size: 1.2rem; line-height: 1.3; }
+.timelinePosition { font-size: .85rem; color: var(--muted); margin: 0; font-variant-numeric: tabular-nums; }
+.timelinePosition strong { font-size: 1.25rem; color: var(--brand); }
+.timelineMonths { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 4px; }
+.timelineMonth { min-width: 0; min-height: 48px; background: transparent; border: 1px solid transparent; border-radius: 6px; padding: 6px 3px 8px; display: grid; gap: 6px; cursor: pointer; color: var(--muted); }
+.timelineMonth:hover, .timelineMonth[aria-pressed='true'] { background: var(--surface-soft); border-color: var(--border); }
+.timelineMonth[data-current='true'] { color: var(--brand); font-weight: 650; background: var(--surface-soft); border-color: color-mix(in srgb, var(--accent) 35%, var(--border)); }
+.monthNumber { font-size: .76rem; white-space: nowrap; }
+.tickGroup { display: flex; justify-content: center; align-items: center; gap: 3px; }
+.tick { flex: 1 1 0; max-width: 9px; height: 9px; border-radius: 2px; background: var(--border); }
+.tick[data-phase='past'], .timelineLegend i[data-phase='past'] { background: color-mix(in srgb, var(--accent) 52%, var(--border)); }
+.tick[data-phase='current'], .timelineLegend i[data-phase='current'] { background: var(--accent); }
+.tick[data-phase='current'] { height: 15px; outline: 1px solid var(--accent); outline-offset: 2px; }
+.timelineLegend { display: flex; flex-wrap: wrap; gap: 8px 15px; margin: 10px 0 0; color: var(--muted); font-size: .72rem; }
+.timelineLegend span { display: inline-flex; align-items: center; gap: 5px; }
+.timelineLegend i { width: 8px; height: 8px; border-radius: 2px; background: var(--border); }
 .listHeader { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin: 10px 0 18px; }
 .listHeader h2 { font-size: 1.75rem; font-weight: 600; margin: 0; }
 .monthLabel select { font: inherit; min-height: 44px; color: var(--foreground); border: 1px solid var(--border); background: var(--surface); border-radius: 5px; padding: 8px 14px; cursor: pointer; }
@@ -23,10 +56,25 @@
 .rowVerse { color: var(--brand); font-size: 1rem; font-weight: 600; white-space: nowrap; }
 .status { display: inline-block; margin-left: 8px; font-size: .75rem; color: var(--accent); font-weight: 500; }
 .source { border-top: 1px solid var(--border); margin: 40px 0 0; padding-top: 22px; font-size: .875rem; color: var(--muted); }
+
+.listHeader { scroll-margin-top: 100px; }
+@media (max-width: 760px) {
+  .weekCards { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch; gap: 10px; }
+  .primaryCard { grid-column: 1 / -1; grid-row: 1; min-height: 188px; padding: 18px 21px; }
+  .sideCard, .boundaryCard { min-height: 126px; padding: 12px 14px; }
+  .sideCard .cardBody { padding: 8px 0 0; }
+  .sideCard .cardTop { gap: 0 6px; }
+  .timelineMonths { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+}
 @media (max-width: 600px) {
-  .feature { grid-template-columns: 1fr; gap: 14px; padding: 23px 20px; }
-  .featureAside { border-left: 0; border-top: 1px solid var(--border); padding: 15px 0 0; display: flex; justify-content: space-between; align-items: center; text-align: left; }
-  .featureAside p { font-size: .875rem; }
+  .container :global(.page-title) { font-size: clamp(2.25rem, 9vw, 3rem); }
+  .container :global(.page-description) { margin-top: 12px; }
+  .summary { margin-bottom: 18px; font-size: .85rem; }
+  .weekCards { margin-bottom: 14px; }
+  .timeline { padding: 15px 14px 13px; margin-bottom: 26px; }
+  .timelineKicker { font-size: .58rem; }
+  .timelineHeading h2 { font-size: 1.05rem; }
+  .timelinePosition { font-size: .78rem; }
   .row, .current { grid-template-columns: 62px minmax(0,1fr) auto; padding: 12px 13px; gap: 9px; }
   .rowBook { font-size: 1rem; }
   .rowVerse { font-size: .94rem; }
@@ -35,15 +83,15 @@
   .listHeader h2 { font-size: 1.4rem; }
 }
 @media (max-width: 345px) {
+  .timelineMonths { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .row, .current { grid-template-columns: 55px minmax(0,1fr); gap: 6px; }
   .rowVerse { grid-column: 2; }
   .rowDate { grid-row: span 2; }
   .listHeader { flex-wrap: wrap; }
-  .featureAside { align-items: flex-start; flex-wrap: wrap; }
 }
 @media print {
   .month[hidden] { display: block !important; }
-  .featureAside button, .monthLabel { display: none; }
-  .feature, .rows { box-shadow: none; }
+  .monthLabel { display: none; }
+  .primaryCard, .rows { box-shadow: none; }
   .month { break-inside: avoid; }
 }
